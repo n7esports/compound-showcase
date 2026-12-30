@@ -1,0 +1,3000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COMPOUND // Tactical 3D Showcase</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23080C14'/%3E%3Crect x='4' y='4' width='8' height='8' fill='%2310B981'/%3E%3C/svg%3E" />
+  <meta name="description" content="High-graphics 3D tactical shooter compound showcase featuring procedural PBR textures, dusk desert mesa horizon, broken overpass, hangar warehouse, M4A1 CQB, and articulated AI bots." />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.170.0",
+      "three/addons/": "https://esm.sh/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --obsidian: #080C14;
+      --obsidian-panel: rgba(8, 12, 20, 0.84);
+      --obsidian-hover: rgba(16, 24, 38, 0.92);
+      --hairline: rgba(255, 255, 255, 0.11);
+      --hairline-emerald: rgba(16, 185, 129, 0.45);
+      --emerald: #10B981;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --text-primary: #E8EEF5;
+      --text-muted: #7F8EA3;
+      --danger: #EF4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--obsidian);
+      color: var(--text-primary);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+    }
+
+    /* Loading Overlay */
+    #boot-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: var(--obsidian);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #boot-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .boot-title {
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--emerald);
+    }
+
+    .boot-bar-track {
+      width: 240px;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .boot-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--emerald);
+      transition: width 0.18s ease-out;
+    }
+
+    .boot-status {
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+    }
+
+    /* Corner HUD Chrome */
+    .hud-corner {
+      position: fixed;
+      z-index: 10;
+      background: var(--obsidian-panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--hairline);
+    }
+
+    /* Top-Left Title & Telemetry */
+    #hud-top-left {
+      top: 16px;
+      left: 16px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 236px;
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hud-brand h1 {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+
+    .hud-tag {
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
+      color: var(--emerald);
+      padding: 2px 6px;
+      border: 1px solid var(--hairline-emerald);
+      background: var(--emerald-dim);
+      letter-spacing: 0.1em;
+    }
+
+    .hud-metrics {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      border-top: 1px solid var(--hairline);
+      padding-top: 6px;
+    }
+
+    .hud-metrics span strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* Top-Right Render Toggles */
+    #hud-top-right {
+      top: 16px;
+      right: 16px;
+      display: flex;
+      align-items: stretch;
+    }
+
+    /* Bottom-Left Camera Presets */
+    #hud-bottom-left {
+      bottom: 16px;
+      left: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      max-width: calc(100vw - 32px);
+    }
+
+    /* Bottom-Right Controls Hint */
+    #hud-bottom-right {
+      bottom: 16px;
+      right: 16px;
+      padding: 8px 12px;
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .zone-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #F87171;
+    }
+
+    .zone-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--danger);
+    }
+
+    /* Minimal Hairline Buttons */
+    .hud-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--hairline);
+      color: var(--text-muted);
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      padding: 9px 13px;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .hud-btn:last-child {
+      border-right: none;
+    }
+
+    .hud-btn:hover {
+      background: var(--obsidian-hover);
+      color: var(--text-primary);
+    }
+
+    .hud-btn.active {
+      background: var(--emerald-dim);
+      color: var(--emerald);
+      box-shadow: inset 0 -2px 0 var(--emerald);
+    }
+
+    .hud-section-label {
+      display: flex;
+      align-items: center;
+      padding: 0 11px;
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      border-right: 1px solid var(--hairline);
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    @media (max-width: 780px) {
+      #hud-bottom-right {
+        display: none;
+      }
+      #hud-top-left {
+        min-width: auto;
+      }
+      .hud-btn {
+        padding: 8px 10px;
+        font-size: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="boot-overlay">
+    <div class="boot-title">Sector 07 // Dusk Compound</div>
+    <div class="boot-bar-track"><div class="boot-bar-fill" id="boot-bar"></div></div>
+    <div class="boot-status" id="boot-status">Initializing procedural PBR pipeline...</div>
+  </div>
+
+  <canvas id="viewport"></canvas>
+
+  <header class="hud-corner" id="hud-top-left">
+    <div class="hud-brand">
+      <h1>Outpost Kestrel</h1>
+      <span class="hud-tag" id="quality-badge">HIGH 1024</span>
+    </div>
+    <div class="hud-metrics">
+      <span>FPS <strong id="stat-fps">60</strong></span>
+      <span>CALLS <strong id="stat-calls">0</strong></span>
+      <span>TRIS <strong id="stat-tris">0</strong></span>
+    </div>
+  </header>
+
+  <nav class="hud-corner" id="hud-top-right" aria-label="Graphics and Simulation Controls">
+    <span class="hud-section-label">Render</span>
+    <button class="hud-btn" id="btn-gfx-low" type="button">Low</button>
+    <button class="hud-btn active" id="btn-gfx-high" type="button">High</button>
+    <button class="hud-btn" id="btn-wireframe" type="button">Wireframe</button>
+    <button class="hud-btn" id="btn-slowmo" type="button">Slow Motion</button>
+  </nav>
+
+  <nav class="hud-corner" id="hud-bottom-left" aria-label="Camera Presets">
+    <span class="hud-section-label">Cam</span>
+    <button class="hud-btn active" data-preset="overview" id="btn-cam-overview" type="button">Overview</button>
+    <button class="hud-btn" data-preset="warehouse" id="btn-cam-warehouse" type="button">Warehouse</button>
+    <button class="hud-btn" data-preset="overpass" id="btn-cam-overpass" type="button">Overpass</button>
+    <button class="hud-btn" data-preset="m4a1" id="btn-cam-m4a1" type="button">M4A1 Inspection</button>
+    <button class="hud-btn" data-preset="aibot" id="btn-cam-aibot" type="button">AI Bot</button>
+  </nav>
+
+  <footer class="hud-corner" id="hud-bottom-right">
+    <span>LMB ORBIT · RMB PAN · SCROLL ZOOM</span>
+    <span class="zone-indicator"><span class="zone-dot"></span>RED ZONE COLLAPSING</span>
+  </footer>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { Sky } from 'three/addons/objects/Sky.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+    // =========================================================================
+    // 1. DETERMINISTIC SEEDED PRNG & NOISE (from `procedural-gen` skill)
+    // =========================================================================
+    class SeededRNG {
+      constructor(seed = 0x5A17C9E3) {
+        this.state = seed >>> 0;
+      }
+      next() {
+        // Mulberry32 deterministic 32-bit PRNG
+        let t = (this.state += 0x6D2B79F5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      }
+      range(min, max) {
+        return min + (max - min) * this.next();
+      }
+      int(min, max) {
+        return Math.floor(this.range(min, max + 1));
+      }
+      fork() {
+        return new SeededRNG((this.next() * 0xFFFFFFFF) >>> 0);
+      }
+    }
+
+    // Tileable 2D Gradient / Value-Gradient Noise for seamless CanvasTextures & Terrain
+    class SeamlessNoise2D {
+      constructor(seed = 1337) {
+        const rng = new SeededRNG(seed);
+        this.perm = new Uint8Array(512);
+        const p = new Uint8Array(256);
+        for (let i = 0; i < 256; i++) p[i] = i;
+        for (let i = 255; i > 0; i--) {
+          const j = Math.floor(rng.next() * (i + 1));
+          const tmp = p[i];
+          p[i] = p[j];
+          p[j] = tmp;
+        }
+        for (let i = 0; i < 512; i++) this.perm[i] = p[i & 255];
+      }
+
+      fade(t) {
+        return t * t * t * (t * (t * 6 - 15) + 10);
+      }
+
+      grad(hash, x, y) {
+        const h = hash & 7;
+        const u = h < 4 ? x : y;
+        const v = h < 4 ? y : x;
+        return ((h & 1) ? -u : u) + ((h & 2) ? -2.0 * v : 2.0 * v);
+      }
+
+      // Periodic noise with integer period px, py so u,v in [0..1] tiles seamlessly!
+      samplePeriodic(x, y, px, py) {
+        const xi0 = Math.floor(x);
+        const yi0 = Math.floor(y);
+        const xf = x - xi0;
+        const yf = y - yi0;
+        const u = this.fade(xf);
+        const v = this.fade(yf);
+
+        const x0 = ((xi0 % px) + px) % px;
+        const y0 = ((yi0 % py) + py) % py;
+        const x1 = (x0 + 1) % px;
+        const y1 = (y0 + 1) % py;
+
+        const aa = this.perm[(this.perm[x0 & 255] + (y0 & 255)) & 511];
+        const ab = this.perm[(this.perm[x0 & 255] + (y1 & 255)) & 511];
+        const ba = this.perm[(this.perm[x1 & 255] + (y0 & 255)) & 511];
+        const bb = this.perm[(this.perm[x1 & 255] + (y1 & 255)) & 511];
+
+        const g00 = this.grad(aa, xf, yf);
+        const g10 = this.grad(ba, xf - 1, yf);
+        const g01 = this.grad(ab, xf, yf - 1);
+        const g11 = this.grad(bb, xf - 1, yf - 1);
+
+        const nx0 = g00 + u * (g10 - g00);
+        const nx1 = g01 + u * (g11 - g01);
+        return Math.max(-1, Math.min(1, (nx0 + v * (nx1 - nx0)) * 0.45));
+      }
+
+      fbmPeriodic(u, v, basePeriod, octaves = 4, lacunarity = 2, gain = 0.5) {
+        let total = 0;
+        let amp = 1;
+        let norm = 0;
+        let freq = basePeriod;
+        for (let o = 0; o < octaves; o++) {
+          const p = Math.max(1, Math.round(freq));
+          // Decorrelate octaves via integer period shifts
+          total += amp * this.samplePeriodic(u * p + o * 7.0, v * p + o * 11.0, p, p);
+          norm += amp;
+          amp *= gain;
+          freq *= lacunarity;
+        }
+        return (total / norm) * 0.5 + 0.5; // [0..1]
+      }
+
+      // Non-periodic world-space fBm & ridged fBm for desert terrain & mesas
+      sample(x, y) {
+        const xi = Math.floor(x) & 255;
+        const yi = Math.floor(y) & 255;
+        const xf = x - Math.floor(x);
+        const yf = y - Math.floor(y);
+        const u = this.fade(xf);
+        const v = this.fade(yf);
+
+        const aa = this.perm[this.perm[xi] + yi];
+        const ab = this.perm[this.perm[xi] + yi + 1];
+        const ba = this.perm[this.perm[xi + 1] + yi];
+        const bb = this.perm[this.perm[xi + 1] + yi + 1];
+
+        const g00 = this.grad(aa, xf, yf);
+        const g10 = this.grad(ba, xf - 1, yf);
+        const g01 = this.grad(ab, xf, yf - 1);
+        const g11 = this.grad(bb, xf - 1, yf - 1);
+
+        const nx0 = g00 + u * (g10 - g00);
+        const nx1 = g01 + u * (g11 - g01);
+        return Math.max(-1, Math.min(1, (nx0 + v * (nx1 - nx0)) * 0.45));
+      }
+
+      fbm(x, y, octaves = 5, lacunarity = 2.0, gain = 0.5) {
+        let total = 0, amp = 1, freq = 1, norm = 0;
+        for (let i = 0; i < octaves; i++) {
+          total += amp * this.sample(x * freq + i * 5.3, y * freq + i * 9.1);
+          norm += amp;
+          amp *= gain;
+          freq *= lacunarity;
+        }
+        return (total / norm) * 0.5 + 0.5;
+      }
+
+      ridgedFbm(x, y, octaves = 5) {
+        let total = 0, amp = 1, freq = 1, norm = 0;
+        for (let i = 0; i < octaves; i++) {
+          const n = this.sample(x * freq + i * 3.7, y * freq + i * 8.3);
+          const ridge = 1.0 - Math.abs(n);
+          total += amp * (ridge * ridge);
+          norm += amp;
+          amp *= 0.5;
+          freq *= 2.05;
+        }
+        return total / norm;
+      }
+    }
+
+    // =========================================================================
+    // 2. PROCEDURAL PBR MATERIAL LIBRARY (512px LOW / 1024px HIGH)
+    // =========================================================================
+    function heightToNormalCanvas(heightField, size, strength = 2.5) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      const data = img.data;
+      const mask = size - 1;
+
+      for (let y = 0; y < size; y++) {
+        const ym = (y - 1) & mask;
+        const yp = (y + 1) & mask;
+        for (let x = 0; x < size; x++) {
+          const xm = (x - 1) & mask;
+          const xp = (x + 1) & mask;
+
+          // Sobel 3x3 filter across wrapped boundaries
+          const tl = heightField[ym * size + xm];
+          const t  = heightField[ym * size + x];
+          const tr = heightField[ym * size + xp];
+          const l  = heightField[y * size + xm];
+          const r  = heightField[y * size + xp];
+          const bl = heightField[yp * size + xm];
+          const b  = heightField[yp * size + x];
+          const br = heightField[yp * size + xp];
+
+          const dX = ((tr + 2 * r + br) - (tl + 2 * l + bl)) * strength;
+          const dY = ((bl + 2 * b + br) - (tl + 2 * t + tr)) * strength;
+
+          let nx = -dX;
+          let ny = -dY;
+          let nz = 1.0;
+          const invLen = 1.0 / Math.hypot(nx, ny, nz);
+          nx *= invLen;
+          ny *= invLen;
+          nz *= invLen;
+
+          const idx = (y * size + x) * 4;
+          data[idx]     = Math.round((nx * 0.5 + 0.5) * 255);
+          data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+          data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+          data[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return canvas;
+    }
+
+    function scalarFieldToCanvas(field, size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      const data = img.data;
+      for (let i = 0, n = size * size; i < n; i++) {
+        const v = Math.max(0, Math.min(255, Math.round(field[i] * 255)));
+        const idx = i * 4;
+        data[idx] = v;
+        data[idx + 1] = v;
+        data[idx + 2] = v;
+        data[idx + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      return canvas;
+    }
+
+    function rgbFieldToCanvas(rgb, size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      img.data.set(rgb);
+      ctx.putImageData(img, 0, 0);
+      return canvas;
+    }
+
+    function makeCanvasTex(canvas, isSRGB, repeatX = 1, repeatY = 1, maxAniso = 8) {
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      tex.anisotropy = maxAniso;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    class ProceduralPBRLibrary {
+      constructor(renderer) {
+        this.renderer = renderer;
+        this.maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        this.materials = {};
+        this.activeTextures = [];
+      }
+
+      disposeTextures() {
+        for (const t of this.activeTextures) {
+          t.dispose();
+        }
+        this.activeTextures = [];
+      }
+
+      registerSet(mat, maps, repeatX, repeatY) {
+        const mapTex = makeCanvasTex(maps.albedo, true, repeatX, repeatY, this.maxAniso);
+        const normTex = makeCanvasTex(maps.normal, false, repeatX, repeatY, this.maxAniso);
+        const roughTex = makeCanvasTex(maps.roughness, false, repeatX, repeatY, this.maxAniso);
+        const metalTex = makeCanvasTex(maps.metalness, false, repeatX, repeatY, this.maxAniso);
+        const aoTex = makeCanvasTex(maps.ao, false, repeatX, repeatY, this.maxAniso);
+
+        this.activeTextures.push(mapTex, normTex, roughTex, metalTex, aoTex);
+
+        mat.map = mapTex;
+        mat.normalMap = normTex;
+        mat.roughnessMap = roughTex;
+        mat.metalnessMap = metalTex;
+        mat.aoMap = aoTex;
+        mat.needsUpdate = true;
+      }
+
+      // 1. Corrugated Rusted Steel (red-brown & dark slate-blue variants)
+      generateCorrugatedMaps(size, baseRGB, seedOffset) {
+        const noiseA = new SeamlessNoise2D(101 + seedOffset);
+        const noiseB = new SeamlessNoise2D(202 + seedOffset);
+        const n = size * size;
+        const albedo = new Uint8ClampedArray(n * 4);
+        const height = new Float32Array(n);
+        const rough = new Float32Array(n);
+        const metal = new Float32Array(n);
+        const ao = new Float32Array(n);
+
+        const ribs = 16; // seamless integer rib cycles
+
+        for (let y = 0; y < size; y++) {
+          const v = y / size;
+          for (let x = 0; x < size; x++) {
+            const u = x / size;
+            const i = y * size + x;
+
+            // Trapezoidal corrugated wave
+            const wave = Math.sin(u * Math.PI * 2 * ribs);
+            const trap = Math.max(-1, Math.min(1, wave * 1.55));
+            const ribHeight = trap * 0.5 + 0.5;
+            const ribEdge = Math.pow(Math.abs(trap), 3.0) * (1.0 - Math.abs(Math.abs(wave) - 0.75));
+
+            // Rain streaks (stretched vertically) & rust blotches
+            const streak = noiseA.fbmPeriodic(u * 4.0, v * 0.5, 4, 3);
+            const rustNoise = noiseB.fbmPeriodic(u, v, 6, 4);
+            const bottomRust = Math.pow(Math.sin(v * Math.PI), 0.35);
+            const rustMask = Math.max(0, Math.min(1, (rustNoise * 0.75 + streak * 0.35 + ribEdge * 0.25 - 0.52) * 2.6));
+            const edgeWear = Math.max(0, Math.min(1, (ribHeight > 0.82 ? 1 : 0) * (rustNoise - 0.38) * 2.2));
+
+            // Paint + rust + bare steel edge wear
+            let r = baseRGB[0] * (0.85 + 0.25 * streak);
+            let g = baseRGB[1] * (0.85 + 0.25 * streak);
+            let b = baseRGB[2] * (0.85 + 0.25 * streak);
+
+            // Cavity grime inside troughs
+            const cavity = 0.72 + 0.28 * ribHeight;
+            r *= cavity; g *= cavity; b *= cavity;
+
+            // Rust blend (iron oxide orange-brown)
+            const rustR = 126 + rustNoise * 44;
+            const rustG = 54 + rustNoise * 24;
+            const rustB = 28 + rustNoise * 14;
+            r = r * (1 - rustMask) + rustR * rustMask;
+            g = g * (1 - rustMask) + rustG * rustMask;
+            b = b * (1 - rustMask) + rustB * rustMask;
+
+            // Bare steel edge wear on ridges
+            r = r * (1 - edgeWear * 0.55) + 175 * (edgeWear * 0.55);
+            g = g * (1 - edgeWear * 0.55) + 180 * (edgeWear * 0.55);
+            b = b * (1 - edgeWear * 0.55) + 186 * (edgeWear * 0.55);
+
+            // Rain drip dark streaks
+            const drip = Math.max(0, streak - 0.55) * (1 - bottomRust * 0.3) * 0.45;
+            r *= (1 - drip); g *= (1 - drip); b *= (1 - drip);
+
+            const idx = i * 4;
+            albedo[idx]     = r;
+            albedo[idx + 1] = g;
+            albedo[idx + 2] = b;
+            albedo[idx + 3] = 255;
+
+            height[i] = ribHeight * 0.82 + rustMask * 0.1 + rustNoise * 0.08;
+            rough[i]  = Math.min(0.96, Math.max(0.28, 0.46 + rustMask * 0.44 + drip * 0.25 - edgeWear * 0.2));
+            metal[i]  = Math.min(0.95, Math.max(0.08, 0.78 * (1 - rustMask * 0.88) + edgeWear * 0.2));
+            ao[i]     = Math.min(1.0, Math.max(0.32, 0.52 + ribHeight * 0.48 - rustMask * 0.1));
+          }
+        }
+
+        return {
+          albedo: rgbFieldToCanvas(albedo, size),
+          normal: heightToNormalCanvas(height, size, 3.4),
+          roughness: scalarFieldToCanvas(rough, size),
+          metalness: scalarFieldToCanvas(metal, size),
+          ao: scalarFieldToCanvas(ao, size),
+        };
+      }
+
+      // 2. Weathered Poured Concrete (formwork seams, tie holes, aggregate pitting)
+      generateConcreteMaps(size) {
+        const noiseMacro = new SeamlessNoise2D(303);
+        const noiseMicro = new SeamlessNoise2D(404);
+        const n = size * size;
+        const albedo = new Uint8ClampedArray(n * 4);
+        const height = new Float32Array(n);
+        const rough = new Float32Array(n);
+        const metal = new Float32Array(n);
+        const ao = new Float32Array(n);
+
+        for (let y = 0; y < size; y++) {
+          const v = y / size;
+          for (let x = 0; x < size; x++) {
+            const u = x / size;
+            const i = y * size + x;
+
+            const macro = noiseMacro.fbmPeriodic(u, v, 4, 4);
+            const micro = noiseMicro.fbmPeriodic(u, v, 16, 4);
+            const pores = noiseMicro.fbmPeriodic(u * 2, v * 2, 32, 2);
+
+            // Formwork board lines (4 vertical, 2 horizontal slabs)
+            const seamU = Math.min((u * 2) % 1, 1 - ((u * 2) % 1));
+            const seamV = Math.min((v * 4) % 1, 1 - ((v * 4) % 1));
+            const seam = (seamU < 0.012 || seamV < 0.014) ? 1.0 : 0.0;
+
+            // Formwork tie-rod dimples
+            const cellU = ((u * 4) % 1) - 0.5;
+            const cellV = ((v * 4) % 1) - 0.5;
+            const tieDist = Math.hypot(cellU, cellV);
+            const tieHole = tieDist < 0.038 ? (1.0 - tieDist / 0.038) : 0.0;
+
+            const pit = pores < 0.27 ? (0.27 - pores) * 2.5 : 0.0;
+            const stain = Math.max(0, macro - 0.52) * 0.45;
+
+            let base = 136 + (macro - 0.5) * 34 + (micro - 0.5) * 24 - pit * 35 - seam * 28 - tieHole * 55;
+            let r = base + 5 - stain * 18;
+            let g = base + 2 - stain * 20;
+            let b = base - 4 - stain * 24;
+
+            const idx = i * 4;
+            albedo[idx]     = r;
+            albedo[idx + 1] = g;
+            albedo[idx + 2] = b;
+            albedo[idx + 3] = 255;
+
+            height[i] = 0.6 + (micro - 0.5) * 0.25 + (macro - 0.5) * 0.15 - seam * 0.28 - tieHole * 0.45 - pit * 0.32;
+            rough[i]  = Math.min(0.98, Math.max(0.62, 0.78 + (micro - 0.5) * 0.16 + pit * 0.15));
+            metal[i]  = 0.03;
+            ao[i]     = Math.min(1.0, Math.max(0.25, 0.92 - seam * 0.35 - tieHole * 0.55 - pit * 0.25));
+          }
+        }
+
+        return {
+          albedo: rgbFieldToCanvas(albedo, size),
+          normal: heightToNormalCanvas(height, size, 2.6),
+          roughness: scalarFieldToCanvas(rough, size),
+          metalness: scalarFieldToCanvas(metal, size),
+          ao: scalarFieldToCanvas(ao, size),
+        };
+      }
+
+      // 3. Arid Desert Dirt & Tire Tracks (with pebble scatter roughness contrast)
+      generateDesertDirtMaps(size) {
+        const noiseSand = new SeamlessNoise2D(505);
+        const noiseRock = new SeamlessNoise2D(606);
+        const n = size * size;
+        const albedo = new Uint8ClampedArray(n * 4);
+        const height = new Float32Array(n);
+        const rough = new Float32Array(n);
+        const metal = new Float32Array(n);
+        const ao = new Float32Array(n);
+
+        for (let y = 0; y < size; y++) {
+          const v = y / size;
+          for (let x = 0; x < size; x++) {
+            const u = x / size;
+            const i = y * size + x;
+
+            const sand = noiseSand.fbmPeriodic(u, v, 5, 4);
+            const ripple = Math.sin((u * 6 + v * 2 + sand * 0.65) * Math.PI * 2) * 0.5 + 0.5;
+            const pebbles = noiseRock.fbmPeriodic(u, v, 28, 3);
+            const isRock = pebbles > 0.68 ? Math.min(1, (pebbles - 0.68) * 5.0) : 0;
+
+            // Dual parallel tire tracks curving subtly with windblown sand drift variation
+            const driftMask = Math.max(0, Math.min(1, (sand - 0.36) * 2.1));
+            const curve = Math.sin(v * Math.PI * 2) * 0.045;
+            const dTrack1 = Math.abs(u - (0.36 + curve));
+            const dTrack2 = Math.abs(u - (0.64 + curve));
+            const dTrack = Math.min(dTrack1, dTrack2);
+            const inTrack = dTrack < 0.048 ? (1.0 - Math.pow(dTrack / 0.048, 2.0)) * driftMask : 0.0;
+            const lug = Math.sin(v * Math.PI * 2 * 40 + (dTrack < 0.022 ? 0.5 : -0.5)) > 0.18 ? 1.0 : 0.0;
+            const tread = inTrack * (0.4 + 0.6 * lug);
+
+            // Warm arid ochre dirt + compacted darker tire tracks + cool grey-tan stones
+            let r = 166 + (sand - 0.5) * 34 + ripple * 10;
+            let g = 126 + (sand - 0.5) * 28 + ripple * 7;
+            let b = 88  + (sand - 0.5) * 22 + ripple * 4;
+
+            // Rock scatter tint
+            r = r * (1 - isRock * 0.6) + 115 * (isRock * 0.6);
+            g = g * (1 - isRock * 0.6) + 106 * (isRock * 0.6);
+            b = b * (1 - isRock * 0.6) + 96  * (isRock * 0.6);
+
+            // Compacted tire rut darkening
+            r *= (1 - tread * 0.15);
+            g *= (1 - tread * 0.15);
+            b *= (1 - tread * 0.14);
+
+            const idx = i * 4;
+            albedo[idx]     = r;
+            albedo[idx + 1] = g;
+            albedo[idx + 2] = b;
+            albedo[idx + 3] = 255;
+
+            height[i] = 0.5 + sand * 0.22 + ripple * 0.07 + isRock * 0.26 - tread * 0.24;
+            // Rock scatter & compacted tire tracks have smoother roughness contrast vs matte dust
+            rough[i]  = Math.min(0.99, Math.max(0.45, 0.93 - isRock * 0.34 - tread * 0.18));
+            metal[i]  = 0.02;
+            ao[i]     = Math.min(1.0, Math.max(0.38, 0.9 - tread * 0.22 - (isRock > 0.1 ? 0.12 : 0)));
+          }
+        }
+
+        return {
+          albedo: rgbFieldToCanvas(albedo, size),
+          normal: heightToNormalCanvas(height, size, 3.0),
+          roughness: scalarFieldToCanvas(rough, size),
+          metalness: scalarFieldToCanvas(metal, size),
+          ao: scalarFieldToCanvas(ao, size),
+        };
+      }
+
+      // 4. Woven Burlap Sandbags (high normal bump + matte roughness)
+      generateBurlapMaps(size) {
+        const noise = new SeamlessNoise2D(707);
+        const n = size * size;
+        const albedo = new Uint8ClampedArray(n * 4);
+        const height = new Float32Array(n);
+        const rough = new Float32Array(n);
+        const metal = new Float32Array(n);
+        const ao = new Float32Array(n);
+
+        const threads = 48; // high-frequency warp & weft
+
+        for (let y = 0; y < size; y++) {
+          const v = y / size;
+          for (let x = 0; x < size; x++) {
+            const u = x / size;
+            const i = y * size + x;
+
+            const dirt = noise.fbmPeriodic(u, v, 5, 3);
+            const fuzz = noise.fbmPeriodic(u, v, 32, 2);
+
+            const gx = u * threads;
+            const gy = v * threads;
+            const ix = Math.floor(gx);
+            const iy = Math.floor(gy);
+            const fx = gx - ix;
+            const fy = gy - iy;
+
+            // Over-under basket weave
+            const warpOver = ((ix + iy) & 1) === 0;
+            const profileU = Math.sin(fx * Math.PI);
+            const profileV = Math.sin(fy * Math.PI);
+            const weaveH = warpOver
+              ? (profileU * 0.78 + profileV * 0.25)
+              : (profileV * 0.78 + profileU * 0.25);
+
+            const gap = Math.min(profileU, profileV);
+
+            const baseR = 162 + (dirt - 0.5) * 32 + (fuzz - 0.5) * 18;
+            const baseG = 138 + (dirt - 0.5) * 28 + (fuzz - 0.5) * 15;
+            const baseB = 98  + (dirt - 0.5) * 22 + (fuzz - 0.5) * 12;
+
+            const shade = 0.62 + 0.42 * weaveH;
+            const idx = i * 4;
+            albedo[idx]     = baseR * shade;
+            albedo[idx + 1] = baseG * shade;
+            albedo[idx + 2] = baseB * shade;
+            albedo[idx + 3] = 255;
+
+            height[i] = weaveH * 0.85 + fuzz * 0.15;
+            rough[i]  = Math.min(1.0, Math.max(0.82, 0.93 + (fuzz - 0.5) * 0.08));
+            metal[i]  = 0.0;
+            ao[i]     = Math.min(1.0, Math.max(0.28, 0.45 + gap * 0.35 + weaveH * 0.25));
+          }
+        }
+
+        return {
+          albedo: rgbFieldToCanvas(albedo, size),
+          normal: heightToNormalCanvas(height, size, 4.2),
+          roughness: scalarFieldToCanvas(rough, size),
+          metalness: scalarFieldToCanvas(metal, size),
+          ao: scalarFieldToCanvas(ao, size),
+        };
+      }
+
+      // 5A. Matte Anodized Gunmetal (M4A1 receiver, barrel, suppressor, steel frames)
+      generateGunmetalMaps(size) {
+        const noise = new SeamlessNoise2D(808);
+        const n = size * size;
+        const albedo = new Uint8ClampedArray(n * 4);
+        const height = new Float32Array(n);
+        const rough = new Float32Array(n);
+        const metal = new Float32Array(n);
+        const ao = new Float32Array(n);
+
+        for (let y = 0; y < size; y++) {
+          const v = y / size;
+          for (let x = 0; x < size; x++) {
+            const u = x / size;
+            const i = y * size + x;
+
+            // Brushed machining grain + oil smudge variation
+            const brush = noise.fbmPeriodic(u * 8, v * 0.5, 8, 3);
+            const oil = noise.fbmPeriodic(u, v, 5, 3);
+            const micro = noise.fbmPeriodic(u, v, 24, 2);
+            const scratch = (brush > 0.74 && micro > 0.62) ? 1.0 : 0.0;
+
+            const base = 44 + (brush - 0.5) * 10 + (oil - 0.5) * 8 + scratch * 52;
+            const idx = i * 4;
+            albedo[idx]     = base;
+            albedo[idx + 1] = base + 2;
+            albedo[idx + 2] = base + 6;
+            albedo[idx + 3] = 255;
+
+            height[i] = 0.5 + (brush - 0.5) * 0.16 + (micro - 0.5) * 0.1 - scratch * 0.18;
+            rough[i]  = Math.min(0.75, Math.max(0.22, 0.42 - (oil - 0.5) * 0.18 - scratch * 0.14));
+            metal[i]  = Math.min(0.98, Math.max(0.78, 0.88 + scratch * 0.09));
+            ao[i]     = 0.94 + (micro - 0.5) * 0.08;
+          }
+        }
+
+        return {
+          albedo: rgbFieldToCanvas(albedo, size),
+          normal: heightToNormalCanvas(height, size, 1.5),
+          roughness: scalarFieldToCanvas(rough, size),
+          metalness: scalarFieldToCanvas(metal, size),
+          ao: scalarFieldToCanvas(ao, size),
+        };
+      }
+
+      // 5B. Tactical Cordura Nylon (AI bot plate carriers, pouches, gloves)
+      generateTacticalNylonMaps(size) {
+        const noise = new SeamlessNoise2D(909);
+        const n = size * size;
+        const albedo = new Uint8ClampedArray(n * 4);
+        const height = new Float32Array(n);
+        const rough = new Float32Array(n);
+        const metal = new Float32Array(n);
+        const ao = new Float32Array(n);
+
+        const ripstop = 32;
+
+        for (let y = 0; y < size; y++) {
+          const v = y / size;
+          for (let x = 0; x < size; x++) {
+            const u = x / size;
+            const i = y * size + x;
+
+            const camo = noise.fbmPeriodic(u, v, 4, 3);
+            const rx = (u * ripstop) % 1;
+            const ry = (v * ripstop) % 1;
+            const rib = (rx < 0.14 || ry < 0.14) ? 1.0 : 0.0;
+            const fine = Math.sin(u * Math.PI * 2 * 96) * Math.sin(v * Math.PI * 2 * 96) * 0.5 + 0.5;
+
+            // Ranger olive / coyote tactical drab
+            const r = 64 + camo * 24 + rib * 7;
+            const g = 66 + camo * 22 + rib * 7;
+            const b = 54 + camo * 16 + rib * 5;
+
+            const idx = i * 4;
+            albedo[idx]     = r;
+            albedo[idx + 1] = g;
+            albedo[idx + 2] = b;
+            albedo[idx + 3] = 255;
+
+            height[i] = 0.45 + rib * 0.3 + fine * 0.2;
+            rough[i]  = 0.84 + (1 - rib) * 0.08;
+            metal[i]  = 0.04;
+            ao[i]     = 0.82 + rib * 0.12 + fine * 0.06;
+          }
+        }
+
+        return {
+          albedo: rgbFieldToCanvas(albedo, size),
+          normal: heightToNormalCanvas(height, size, 2.2),
+          roughness: scalarFieldToCanvas(rough, size),
+          metalness: scalarFieldToCanvas(metal, size),
+          ao: scalarFieldToCanvas(ao, size),
+        };
+      }
+
+      buildOrUpdate(size = 1024) {
+        this.disposeTextures();
+
+        const ensureMat = (key, params) => {
+          if (!this.materials[key]) {
+            this.materials[key] = new THREE.MeshStandardMaterial(params);
+          }
+          return this.materials[key];
+        };
+
+        // Corrugated Red-Brown Container Steel
+        const rustRedMaps = this.generateCorrugatedMaps(size, [138, 56, 38], 0);
+        const matContainerRed = ensureMat('containerRed', {
+          roughness: 1.0,
+          metalness: 1.0,
+          normalScale: new THREE.Vector2(1.1, 1.1),
+          envMapIntensity: 1.15,
+        });
+        this.registerSet(matContainerRed, rustRedMaps, 2, 1);
+
+        // Corrugated Dark Slate-Blue Container Steel
+        const slateBlueMaps = this.generateCorrugatedMaps(size, [44, 64, 84], 37);
+        const matContainerBlue = ensureMat('containerBlue', {
+          roughness: 1.0,
+          metalness: 1.0,
+          normalScale: new THREE.Vector2(1.1, 1.1),
+          envMapIntensity: 1.2,
+        });
+        this.registerSet(matContainerBlue, slateBlueMaps, 2, 1);
+
+        // Hangar Corrugated Roof / Wall Cladding
+        const matHangarCladding = ensureMat('hangarCladding', {
+          color: new THREE.Color(0x9aa5b1),
+          roughness: 1.0,
+          metalness: 1.0,
+          normalScale: new THREE.Vector2(0.9, 0.9),
+          envMapIntensity: 1.1,
+          side: THREE.DoubleSide,
+        });
+        this.registerSet(matHangarCladding, slateBlueMaps, 6, 2);
+
+        // Weathered Poured Concrete (walls, overpass, barriers)
+        const concreteMaps = this.generateConcreteMaps(size);
+        const matConcrete = ensureMat('concrete', {
+          roughness: 1.0,
+          metalness: 1.0,
+          normalScale: new THREE.Vector2(1.0, 1.0),
+          envMapIntensity: 0.75,
+        });
+        this.registerSet(matConcrete, concreteMaps, 2, 2);
+
+        const matHangarFloor = ensureMat('hangarFloor', {
+          color: new THREE.Color(0x8c9298),
+          roughness: 0.92,
+          metalness: 1.0,
+          normalScale: new THREE.Vector2(0.85, 0.85),
+          envMapIntensity: 0.9,
+        });
+        this.registerSet(matHangarFloor, concreteMaps, 6, 8);
+
+        // Arid Desert Dirt & Tire Tracks
+        const dirtMaps = this.generateDesertDirtMaps(size);
+        const matDesertGround = ensureMat('desertGround', {
+          roughness: 1.0,
+          metalness: 1.0,
+          normalScale: new THREE.Vector2(1.25, 1.25),
+          envMapIntensity: 0.55,
+        });
+        this.registerSet(matDesertGround, dirtMaps, 12, 12);
+
+        // Woven Burlap Sandbags
+        const burlapMaps = this.generateBurlapMaps(size);
+        const matBurlap = ensureMat('burlap', {
+          roughness: 1.0,
+          metalness: 1.0,
+          normalScale: new THREE.Vector2(1.45, 1.45),
+          envMapIntensity: 0.45,
+        });
+        this.registerSet(matBurlap, burlapMaps, 1, 1);
+
+        // Matte Gunmetal
+        const gunmetalMaps = this.generateGunmetalMaps(size);
+        const matGunmetal = ensureMat('gunmetal', {
+          roughness: 1.0,
+          metalness: 1.0,
+          normalScale: new THREE.Vector2(0.7, 0.7),
+          envMapIntensity: 1.45,
+        });
+        this.registerSet(matGunmetal, gunmetalMaps, 1, 1);
+
+        // Structural Industrial Steel (Trusses, Catwalk, Watchtower, Rebar)
+        const matStructuralSteel = ensureMat('structuralSteel', {
+          color: new THREE.Color(0x7c858e),
+          roughness: 0.95,
+          metalness: 0.95,
+          normalScale: new THREE.Vector2(0.8, 0.8),
+          envMapIntensity: 1.25,
+        });
+        this.registerSet(matStructuralSteel, gunmetalMaps, 2, 2);
+
+        // Tactical Nylon
+        const nylonMaps = this.generateTacticalNylonMaps(size);
+        const matTacticalNylon = ensureMat('tacticalNylon', {
+          roughness: 1.0,
+          metalness: 1.0,
+          normalScale: new THREE.Vector2(1.1, 1.1),
+          envMapIntensity: 0.65,
+        });
+        this.registerSet(matTacticalNylon, nylonMaps, 2, 2);
+
+        // Secondary solid/accent PBR materials
+        ensureMat('polymerFDE', {
+          color: new THREE.Color(0x8b7355), // Flat Dark Earth tactical polymer
+          roughness: 0.62,
+          metalness: 0.12,
+          envMapIntensity: 0.9,
+        });
+        ensureMat('darkUniform', {
+          color: new THREE.Color(0x272d34),
+          roughness: 0.85,
+          metalness: 0.06,
+          envMapIntensity: 0.5,
+        });
+        ensureMat('visorGlass', {
+          color: new THREE.Color(0x111922),
+          roughness: 0.12,
+          metalness: 0.92,
+          envMapIntensity: 2.0,
+        });
+        ensureMat('rebarRust', {
+          color: new THREE.Color(0x5e3222),
+          roughness: 0.72,
+          metalness: 0.65,
+          envMapIntensity: 0.8,
+        });
+        ensureMat('barrelHazard', {
+          color: new THREE.Color(0x9e3b24),
+          roughness: 0.48,
+          metalness: 0.72,
+          envMapIntensity: 1.15,
+        });
+        ensureMat('safetyYellow', {
+          color: new THREE.Color(0xd99b1e),
+          roughness: 0.5,
+          metalness: 0.45,
+          envMapIntensity: 1.0,
+        });
+
+        return this.materials;
+      }
+    }
+
+    // =========================================================================
+    // 3. SCENE, RENDERER & GOLDEN-HOUR HDRI SKY INITIALIZATION
+    // =========================================================================
+    const bootBar = document.getElementById('boot-bar');
+    const bootStatus = document.getElementById('boot-status');
+    const setBoot = (pct, msg) => {
+      bootBar.style.width = `${pct}%`;
+      bootStatus.textContent = msg;
+    };
+
+    const canvas = document.getElementById('viewport');
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      stencil: false,
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Tone mapping handled inside our custom ACES Filmic post-processing grading pass
+    renderer.toneMapping = THREE.NoToneMapping;
+
+    const scene = new THREE.Scene();
+    // Warm amber-violet atmospheric dusk haze blending into distant mesas
+    scene.fog = new THREE.FogExp2(0x3a2a24, 0.0046);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.08, 950);
+    camera.position.set(42, 22, 46);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.maxPolarAngle = Math.PI * 0.492; // Prevent camera clipping below y = 0 ground
+    controls.minDistance = 0.35;
+    controls.maxDistance = 165;
+    controls.target.set(0, 4.5, 0);
+
+    // Golden-Hour Procedural Sky + PMREMGenerator HDRI IBL
+    setBoot(20, 'Generating Golden-Hour Sky & PMREM IBL...');
+    const sky = new Sky();
+    sky.scale.setScalar(800);
+    scene.add(sky);
+
+    const sunDirection = new THREE.Vector3();
+    const elevation = 6.2; // Low golden-hour dusk sun angle
+    const azimuth = 232;   // West-southwest warm rim light across compound
+    const phi = THREE.MathUtils.degToRad(90 - elevation);
+    const theta = THREE.MathUtils.degToRad(azimuth);
+    sunDirection.setFromSphericalCoords(1, phi, theta);
+
+    const skyUniforms = sky.material.uniforms;
+    skyUniforms['turbidity'].value = 11.5;
+    skyUniforms['rayleigh'].value = 2.65;
+    skyUniforms['mieCoefficient'].value = 0.008;
+    skyUniforms['mieDirectionalG'].value = 0.84;
+    skyUniforms['sunPosition'].value.copy(sunDirection);
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
+    const skyEnvScene = new THREE.Scene();
+    const envSkyClone = new Sky();
+    envSkyClone.scale.setScalar(100);
+    envSkyClone.material.uniforms['turbidity'].value = 11.5;
+    envSkyClone.material.uniforms['rayleigh'].value = 2.65;
+    envSkyClone.material.uniforms['mieCoefficient'].value = 0.008;
+    envSkyClone.material.uniforms['mieDirectionalG'].value = 0.84;
+    envSkyClone.material.uniforms['sunPosition'].value.copy(sunDirection);
+    skyEnvScene.add(envSkyClone);
+
+    // Warm bounce ground hemisphere inside env probe so metallic undersides reflect desert bounce
+    const envGround = new THREE.Mesh(
+      new THREE.SphereGeometry(90, 16, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+      new THREE.MeshBasicMaterial({ color: 0x3b281c, side: THREE.BackSide })
+    );
+    skyEnvScene.add(envGround);
+
+    const envRT = pmremGenerator.fromScene(skyEnvScene, 0.02);
+    scene.environment = envRT.texture;
+    pmremGenerator.dispose();
+
+    // Primary Golden-Hour Directional Sun Light (2048px HIGH / 1024px LOW)
+    const sunLight = new THREE.DirectionalLight(0xffae68, 3.6);
+    sunLight.position.copy(sunDirection).multiplyScalar(95);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 220;
+    const shadowExtent = 58;
+    sunLight.shadow.camera.left = -shadowExtent;
+    sunLight.shadow.camera.right = shadowExtent;
+    sunLight.shadow.camera.top = shadowExtent;
+    sunLight.shadow.camera.bottom = -shadowExtent;
+    sunLight.shadow.bias = -0.00045;
+    sunLight.shadow.normalBias = 0.028;
+    scene.add(sunLight);
+
+    // Cool Dusk Sky / Warm Desert Bounce Hemisphere Fill
+    const hemiLight = new THREE.HemisphereLight(0x6d82a8, 0x4d3322, 0.72);
+    scene.add(hemiLight);
+
+    // Build Procedural PBR Material Set (default HIGH 1024px)
+    setBoot(45, 'Synthesizing 1024px Procedural PBR Textures...');
+    const pbrLib = new ProceduralPBRLibrary(renderer);
+    const mats = pbrLib.buildOrUpdate(1024);
+
+    // =========================================================================
+    // 4. COMPOUND ARCHITECTURE & DISTANT MESA HORIZON (strictly y >= 0 aligned)
+    // =========================================================================
+    setBoot(65, 'Constructing Compound Architecture & Instanced Props...');
+    const rng = new SeededRNG(0x20261230);
+
+    // Helper: create box whose bottom rests cleanly at y = baseY
+    function placeBox(w, h, d, mat, x, baseY, z, rotY = 0, parent = scene, cast = true, receive = true) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      // Ensure uv2 exists for aoMap
+      geo.setAttribute('uv1', geo.attributes.uv);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, baseY + h * 0.5, z);
+      mesh.rotation.y = rotY;
+      mesh.castShadow = cast;
+      mesh.receiveShadow = receive;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // 4A. Compound Ground Plane (y = 0)
+    const groundGeo = new THREE.PlaneGeometry(240, 240, 1, 1);
+    groundGeo.setAttribute('uv1', groundGeo.attributes.uv);
+    const groundMesh = new THREE.Mesh(groundGeo, mats.desertGround);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.y = 0;
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+
+    // 4B. Distant Desert Mesa & Terraced Ridge Horizon Ring (no empty void anywhere)
+    function buildDesertMesaHorizon() {
+      const terrainNoise = new SeamlessNoise2D(9911);
+      const innerR = 95;
+      const outerR = 420;
+      const radialSegs = 40;
+      const thetaSegs = 160;
+      const geo = new THREE.PlaneGeometry(1, 1, thetaSegs, radialSegs);
+      const pos = geo.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+
+      for (let i = 0; i < pos.count; i++) {
+        // PlaneGeometry u in [0..1] around circle, v in [0..1] inner -> outer
+        const u = pos.getX(i) + 0.5;
+        const v = pos.getY(i) + 0.5;
+        const angle = u * Math.PI * 2;
+        const radius = innerR + Math.pow(v, 1.35) * (outerR - innerR);
+        const wx = Math.cos(angle) * radius;
+        const wz = Math.sin(angle) * radius;
+
+        // Ridged noise + terraced plateau redistribution (`procedural-gen` noise.md)
+        const baseElev = terrainNoise.fbm(wx * 0.0065, wz * 0.0065, 5);
+        const ridge = terrainNoise.ridgedFbm(wx * 0.009 + 11.4, wz * 0.009 - 4.2, 4);
+        let rawH = baseElev * 0.55 + ridge * 0.65;
+
+        // Mesa terrace snapping
+        const terraceLevels = 5.0;
+        const terraced = (Math.floor(rawH * terraceLevels) + Math.pow((rawH * terraceLevels) % 1, 3.0)) / terraceLevels;
+        const blendIn = THREE.MathUtils.smoothstep(v, 0.0, 0.24);
+        const height = Math.max(0, terraced * 62.0 * blendIn);
+
+        pos.setXYZ(i, wx, height, wz);
+
+        // Stratified sandstone mesa coloring
+        const strata = Math.sin(height * 0.45) * 0.5 + 0.5;
+        const r = THREE.MathUtils.lerp(0.42, 0.58, strata) * (0.78 + 0.3 * (height / 62));
+        const g = THREE.MathUtils.lerp(0.26, 0.35, strata) * (0.78 + 0.25 * (height / 62));
+        const b = THREE.MathUtils.lerp(0.18, 0.24, strata);
+        colors[i * 3] = r;
+        colors[i * 3 + 1] = g;
+        colors[i * 3 + 2] = b;
+      }
+
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+
+      const mesaMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.94,
+        metalness: 0.02,
+        envMapIntensity: 0.4,
+        side: THREE.DoubleSide,
+      });
+
+      const mesaMesh = new THREE.Mesh(geo, mesaMat);
+      mesaMesh.position.y = -0.05; // Seamlessly tucked at outer ground skirt
+      mesaMesh.receiveShadow = false;
+      scene.add(mesaMesh);
+    }
+    buildDesertMesaHorizon();
+
+    // 4C. Open Hangar Warehouse & Elevated Catwalk (West-Center: x = -14, z = -6)
+    const warehouseGroup = new THREE.Group();
+    warehouseGroup.position.set(-14, 0, -6);
+    scene.add(warehouseGroup);
+
+    const whWidth = 20;
+    const whLength = 28;
+    const whHeight = 10.5;
+    const bayCount = 5;
+    const bayStep = whLength / (bayCount - 1);
+
+    // Hangar concrete slab pad (y = 0 -> 0.16)
+    placeBox(whWidth + 1.2, 0.16, whLength + 1.2, mats.hangarFloor, 0, 0, 0, 0, warehouseGroup, false, true);
+
+    // Steel H-columns, pitched roof trusses & purlins
+    for (let b = 0; b < bayCount; b++) {
+      const bz = -whLength * 0.5 + b * bayStep;
+      // Left & right main steel columns
+      placeBox(0.45, whHeight, 0.45, mats.structuralSteel, -whWidth * 0.5, 0.16, bz, 0, warehouseGroup);
+      placeBox(0.45, whHeight, 0.45, mats.structuralSteel,  whWidth * 0.5, 0.16, bz, 0, warehouseGroup);
+
+      // Horizontal tie chord
+      placeBox(whWidth + 0.5, 0.28, 0.28, mats.structuralSteel, 0, whHeight + 0.16, bz, 0, warehouseGroup);
+
+      // Pitched rafters
+      const pitchAngle = 0.21;
+      const halfSpan = whWidth * 0.52;
+      const rafterL = new THREE.Mesh(new THREE.BoxGeometry(halfSpan, 0.26, 0.26), mats.structuralSteel);
+      rafterL.position.set(-whWidth * 0.25, whHeight + 1.28, bz);
+      rafterL.rotation.z = pitchAngle;
+      rafterL.castShadow = true;
+      warehouseGroup.add(rafterL);
+
+      const rafterR = new THREE.Mesh(new THREE.BoxGeometry(halfSpan, 0.26, 0.26), mats.structuralSteel);
+      rafterR.position.set(whWidth * 0.25, whHeight + 1.28, bz);
+      rafterR.rotation.z = -pitchAngle;
+      rafterR.castShadow = true;
+      warehouseGroup.add(rafterR);
+
+      // Center king-post strut
+      placeBox(0.22, 2.1, 0.22, mats.structuralSteel, 0, whHeight + 0.3, bz, 0, warehouseGroup);
+    }
+
+    // Corrugated pitched roof sheets (with skylight gap for dusk sunbeams)
+    const roofPanelL = new THREE.Mesh(new THREE.BoxGeometry(whWidth * 0.54, 0.1, whLength + 0.8), mats.hangarCladding);
+    roofPanelL.position.set(-whWidth * 0.26, whHeight + 1.42, 0);
+    roofPanelL.rotation.z = 0.21;
+    roofPanelL.castShadow = true;
+    roofPanelL.receiveShadow = true;
+    warehouseGroup.add(roofPanelL);
+
+    const roofPanelR = new THREE.Mesh(new THREE.BoxGeometry(whWidth * 0.54, 0.1, whLength + 0.8), mats.hangarCladding);
+    roofPanelR.position.set(whWidth * 0.26, whHeight + 1.42, 0);
+    roofPanelR.rotation.z = -0.21;
+    roofPanelR.castShadow = true;
+    roofPanelR.receiveShadow = true;
+    warehouseGroup.add(roofPanelR);
+
+    // Partial side concrete dado walls & upper corrugated cladding (open cargo bays on east & south)
+    placeBox(0.35, 3.2, whLength, mats.concrete, -whWidth * 0.5, 0.16, 0, 0, warehouseGroup);
+    placeBox(0.12, 5.2, whLength, mats.hangarCladding, -whWidth * 0.5, 3.36, 0, 0, warehouseGroup);
+    // North back wall with wide truck doorway
+    placeBox(6.5, 3.2, 0.35, mats.concrete, -whWidth * 0.5 + 3.25, 0.16, -whLength * 0.5, 0, warehouseGroup);
+    placeBox(6.5, 3.2, 0.35, mats.concrete,  whWidth * 0.5 - 3.25, 0.16, -whLength * 0.5, 0, warehouseGroup);
+    placeBox(whWidth, 4.5, 0.14, mats.hangarCladding, 0, 6.1, -whLength * 0.5, 0, warehouseGroup);
+
+    // Elevated Grated Catwalk (y = 4.6m along west & north interior)
+    const catwalkY = 4.6;
+    const grateMat = new THREE.MeshStandardMaterial({
+      color: 0x39424c,
+      roughness: 0.52,
+      metalness: 0.85,
+    });
+    // Long west catwalk deck
+    placeBox(2.6, 0.14, whLength - 2.0, grateMat, -whWidth * 0.5 + 1.55, catwalkY, 0, 0, warehouseGroup);
+    // Cross north catwalk bridge
+    placeBox(whWidth - 3.4, 0.14, 2.4, grateMat, 1.2, catwalkY, -whLength * 0.5 + 1.6, 0, warehouseGroup);
+
+    // Catwalk Safety Rails (safety yellow top rail + mid rail + vertical stanchions)
+    for (let i = 0; i <= 10; i++) {
+      const rz = -whLength * 0.5 + 1.2 + i * ((whLength - 2.4) / 10);
+      placeBox(0.07, 1.1, 0.07, mats.safetyYellow, -whWidth * 0.5 + 2.8, catwalkY + 0.14, rz, 0, warehouseGroup);
+    }
+    placeBox(0.06, 0.06, whLength - 2.2, mats.safetyYellow, -whWidth * 0.5 + 2.8, catwalkY + 1.18, 0, 0, warehouseGroup);
+    placeBox(0.05, 0.05, whLength - 2.2, mats.safetyYellow, -whWidth * 0.5 + 2.8, catwalkY + 0.65, 0, 0, warehouseGroup);
+    // Cross-bridge rails
+    placeBox(whWidth - 3.4, 0.06, 0.06, mats.safetyYellow, 1.2, catwalkY + 1.18, -whLength * 0.5 + 2.75, 0, warehouseGroup);
+    placeBox(whWidth - 3.4, 0.05, 0.05, mats.safetyYellow, 1.2, catwalkY + 0.65, -whLength * 0.5 + 2.75, 0, warehouseGroup);
+
+    // Steel Staircase from Hangar Floor (y = 0.16) up to Catwalk (y = 4.6)
+    const stairSteps = 16;
+    const stairRun = 6.2;
+    const stairRise = catwalkY - 0.16;
+    for (let s = 0; s < stairSteps; s++) {
+      const t = (s + 0.5) / stairSteps;
+      const sy = 0.16 + t * stairRise;
+      const sz = whLength * 0.5 - 1.5 - (1 - t) * stairRun;
+      placeBox(1.4, 0.08, 0.36, grateMat, -whWidth * 0.5 + 1.55, sy, sz, 0, warehouseGroup);
+    }
+    // Stair stringers & handrail (aligned strictly parallel to rising +Z stair treads)
+    const stairLen = Math.hypot(stairRun, stairRise);
+    const stairAngle = -Math.atan2(stairRise, stairRun);
+    const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, stairLen), mats.structuralSteel);
+    stringer.position.set(-whWidth * 0.5 + 2.25, 0.16 + stairRise * 0.5, whLength * 0.5 - 1.5 - stairRun * 0.5);
+    stringer.rotation.x = stairAngle;
+    stringer.castShadow = true;
+    warehouseGroup.add(stringer);
+
+    const stairRail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, stairLen), mats.safetyYellow);
+    stairRail.position.set(-whWidth * 0.5 + 2.25, 1.15 + stairRise * 0.5, whLength * 0.5 - 1.5 - stairRun * 0.5);
+    stairRail.rotation.x = stairAngle;
+    warehouseGroup.add(stairRail);
+    placeBox(0.06, 1.0, 0.06, mats.safetyYellow, -whWidth * 0.5 + 2.25, 0.16, whLength * 0.5 - 1.5 - stairRun + 0.2, 0, warehouseGroup);
+    placeBox(0.06, 1.0, 0.06, mats.safetyYellow, -whWidth * 0.5 + 2.25, 0.16 + stairRise * 0.5, whLength * 0.5 - 1.5 - stairRun * 0.5, 0, warehouseGroup);
+
+    // Warm Overhead Industrial Bay Lights inside Warehouse
+    const bayLightMat = new THREE.MeshBasicMaterial({ color: 0xffd28a });
+    const volumetricSources = []; // Collects floodlights for custom GLSL volumetric cones
+
+    for (let i = -1; i <= 1; i++) {
+      const lz = i * 8.5;
+      // Fixture hood
+      placeBox(0.9, 0.3, 0.9, mats.structuralSteel, 0, whHeight - 0.15, lz, 0, warehouseGroup, false, false);
+      const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.12, 16), bayLightMat);
+      bulb.position.set(0, whHeight - 0.22, lz);
+      warehouseGroup.add(bulb);
+
+      // Point light illuminating hangar interior & catwalk
+      const pt = new THREE.PointLight(0xffb45c, 22, 24, 1.7);
+      pt.position.set(-14, whHeight - 0.5, -6 + lz);
+      scene.add(pt);
+
+      volumetricSources.push({
+        origin: new THREE.Vector3(-14, whHeight - 0.25, -6 + lz),
+        target: new THREE.Vector3(-14, 0.16, -6 + lz),
+        topRadius: 0.42,
+        bottomRadius: 4.8,
+        color: new THREE.Color(0xffbe6b),
+        opacity: 0.22,
+      });
+    }
+
+    // 4D. Shipping Containers Yard (Corrugated Red-Brown & Slate-Blue)
+    function createShippingContainer(mat, x, baseY, z, rotY = 0) {
+      const g = new THREE.Group();
+      const w = 2.45, h = 2.6, l = 6.1;
+      placeBox(w, h, l, mat, 0, 0, 0, 0, g);
+      // Corner castings & vertical door locking bars
+      const barPositions = [-0.75, -0.25, 0.25, 0.75];
+      for (const bx of barPositions) {
+        placeBox(0.05, h - 0.18, 0.05, mats.structuralSteel, bx, 0.09, l * 0.5 + 0.03, 0, g);
+      }
+      // Corner frame posts
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          placeBox(0.14, h + 0.02, 0.14, mats.structuralSteel, sx * (w * 0.5 - 0.05), 0, sz * (l * 0.5 - 0.05), 0, g);
+        }
+      }
+      g.position.set(x, baseY, z);
+      g.rotation.y = rotY;
+      scene.add(g);
+    }
+
+    // Staged tactical container cluster in central compound yard & hangar apron
+    createShippingContainer(mats.containerRed,   3.5, 0.0,  -4.0,  0.12);
+    createShippingContainer(mats.containerBlue,  3.5, 2.6,  -4.0,  0.08); // Stacked double high
+    createShippingContainer(mats.containerBlue,  9.2, 0.0,   5.5, -0.45);
+    createShippingContainer(mats.containerRed,  -1.8, 0.0,  11.5,  1.48);
+    createShippingContainer(mats.containerBlue, -13.5, 0.16, -12.0, 0.02); // Inside hangar north bay
+    createShippingContainer(mats.containerRed,   16.5, 0.0, -10.5, -0.18);
+
+    // 4E. Broken Concrete Overpass (North-East Skyline: towering piers, fractured spans, rebar)
+    const overpassGroup = new THREE.Group();
+    overpassGroup.position.set(14, 0, -27);
+    overpassGroup.rotation.y = -0.22;
+    scene.add(overpassGroup);
+
+    function createOverpassPier(x) {
+      const pier = new THREE.Group();
+      // Footing plinth at y = 0
+      placeBox(4.2, 0.8, 9.6, mats.concrete, 0, 0, 0, 0, pier);
+      // Twin massive octagonal/chamfered columns
+      const colGeo = new THREE.CylinderGeometry(1.15, 1.3, 12.2, 8);
+      colGeo.setAttribute('uv1', colGeo.attributes.uv);
+      for (const cz of [-2.8, 2.8]) {
+        const col = new THREE.Mesh(colGeo, mats.concrete);
+        col.position.set(0, 0.8 + 6.1, cz);
+        col.castShadow = true;
+        col.receiveShadow = true;
+        pier.add(col);
+      }
+      // Hammerhead pier cap beam
+      placeBox(3.2, 1.7, 11.4, mats.concrete, 0, 13.0, 0, 0, pier);
+      pier.position.set(x, 0, 0);
+      overpassGroup.add(pier);
+    }
+
+    createOverpassPier(-22);
+    createOverpassPier(-4);
+    createOverpassPier(18);
+
+    // Intact West Deck Span (x = -34 to -3)
+    const deckY = 14.7;
+    placeBox(31, 1.35, 10.6, mats.concrete, -18.5, deckY, 0, 0, overpassGroup);
+    // Side highway parapet jersey walls
+    placeBox(31, 1.05, 0.55, mats.concrete, -18.5, deckY + 1.35, -5.0, 0, overpassGroup);
+    placeBox(31, 1.05, 0.55, mats.concrete, -18.5, deckY + 1.35,  5.0, 0, overpassGroup);
+
+    // Fractured Jagged Break Face & Exposed Rebar Rods at x = -3.0
+    const rebarGeo = new THREE.CylinderGeometry(0.045, 0.045, 2.8, 6);
+    for (let r = 0; r < 26; r++) {
+      const rz = -4.8 + (r / 25) * 9.6;
+      const ry = deckY + 0.3 + rng.range(0, 0.9);
+      const rod = new THREE.Mesh(rebarGeo, mats.rebarRust);
+      rod.position.set(-2.1 + rng.range(-0.4, 0.5), ry, rz);
+      rod.rotation.z = Math.PI * 0.5 + rng.range(-0.32, 0.22);
+      rod.rotation.y = rng.range(-0.2, 0.2);
+      rod.castShadow = true;
+      overpassGroup.add(rod);
+    }
+
+    // Collapsed Slanted Deck Ramp Slab (resting from broken pier down onto y = 0 desert floor!)
+    const collapsedSlab = new THREE.Group();
+    const rampLen = 17.8;
+    const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(rampLen, 1.3, 10.4), mats.concrete);
+    rampMesh.castShadow = true;
+    rampMesh.receiveShadow = true;
+    collapsedSlab.add(rampMesh);
+    // Parapet chunks on collapsed ramp
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(rampLen * 0.85, 1.0, 0.55), mats.concrete);
+    pL.position.set(-0.8, 1.1, -4.9);
+    pL.castShadow = true;
+    collapsedSlab.add(pL);
+
+    // Position & tilt so top rests against pier at (-1.5, 13.8) and bottom touches ground y = 0.2
+    collapsedSlab.position.set(5.4, 7.0, 0);
+    collapsedSlab.rotation.z = -0.86;
+    overpassGroup.add(collapsedSlab);
+
+    // East Remnant Overpass Span (x = 17 to 36) with jagged west rebar
+    placeBox(19, 1.35, 10.6, mats.concrete, 26.5, deckY, 0, 0, overpassGroup);
+    placeBox(19, 1.05, 0.55, mats.concrete, 26.5, deckY + 1.35, -5.0, 0, overpassGroup);
+    placeBox(19, 1.05, 0.55, mats.concrete, 26.5, deckY + 1.35,  5.0, 0, overpassGroup);
+    for (let r = 0; r < 18; r++) {
+      const rz = -4.6 + (r / 17) * 9.2;
+      const rod = new THREE.Mesh(rebarGeo, mats.rebarRust);
+      rod.position.set(16.2, deckY + 0.5 + rng.range(0, 0.6), rz);
+      rod.rotation.z = Math.PI * 0.5 + rng.range(-0.25, 0.35);
+      overpassGroup.add(rod);
+    }
+
+    // Overpass Floodlight Pole & Cantilever Arm (clears concrete deck cleanly into compound yard)
+    const poleX = -10;
+    placeBox(0.22, 6.2, 0.22, mats.structuralSteel, poleX, deckY + 1.35, 5.15, 0, overpassGroup);
+    placeBox(0.18, 0.18, 2.2, mats.structuralSteel, poleX, deckY + 7.45, 6.1, 0, overpassGroup);
+    placeBox(0.8, 0.32, 0.5, mats.structuralSteel, poleX, deckY + 7.4, 7.1, 0, overpassGroup);
+    const overpassHeadLocal = new THREE.Vector3(poleX, deckY + 7.25, 7.2);
+    overpassGroup.updateMatrixWorld(true);
+    const overpassLightWorld = overpassHeadLocal.clone().applyMatrix4(overpassGroup.matrixWorld);
+    const overpassTargetWorld = new THREE.Vector3(8.5, 0, -11.5);
+
+    volumetricSources.push({
+      origin: overpassLightWorld,
+      target: overpassTargetWorld,
+      topRadius: 0.32,
+      bottomRadius: 5.4,
+      color: new THREE.Color(0xdbeafe),
+      opacity: 0.16,
+    });
+
+    // Concrete Rubble Chunks at Base of Collapsed Overpass (strictly grounded at y = 0)
+    for (let c = 0; c < 14; c++) {
+      const cw = rng.range(0.8, 2.4);
+      const ch = rng.range(0.45, 1.3);
+      const cd = rng.range(0.8, 2.2);
+      placeBox(
+        cw, ch, cd,
+        mats.concrete,
+        10 + rng.range(-6, 7),
+        0,
+        -25 + rng.range(-6, 6),
+        rng.range(0, Math.PI),
+        scene
+      );
+    }
+
+    // 4F. Guard Watchtower (South-East Quadrant: x = 19, z = 14)
+    const towerGroup = new THREE.Group();
+    towerGroup.position.set(19, 0, 14);
+    scene.add(towerGroup);
+
+    const cabY = 9.2;
+    const baseSpread = 2.3;
+    const topSpread = 1.45;
+    // 4 concrete footing pads at y = 0 + angled steel corner legs
+    const legHeight = Math.hypot(cabY, baseSpread - topSpread);
+    const legTilt = Math.atan2(baseSpread - topSpread, cabY);
+
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        placeBox(0.85, 0.35, 0.85, mats.concrete, sx * baseSpread, 0, sz * baseSpread, 0, towerGroup);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, legHeight, 0.22), mats.structuralSteel);
+        leg.position.set(sx * (baseSpread + topSpread) * 0.5, 0.35 + cabY * 0.5, sz * (baseSpread + topSpread) * 0.5);
+        leg.rotation.z = sx * legTilt;
+        leg.rotation.x = -sz * legTilt;
+        leg.castShadow = true;
+        towerGroup.add(leg);
+      }
+    }
+    // Cross-bracing tiers
+    for (const tierY of [3.2, 6.4]) {
+      const t = tierY / cabY;
+      const span = THREE.MathUtils.lerp(baseSpread * 2, topSpread * 2, t);
+      placeBox(span, 0.14, 0.14, mats.structuralSteel, 0, tierY, -span * 0.5, 0, towerGroup);
+      placeBox(span, 0.14, 0.14, mats.structuralSteel, 0, tierY,  span * 0.5, 0, towerGroup);
+      placeBox(0.14, 0.14, span, mats.structuralSteel, -span * 0.5, tierY, 0, 0, towerGroup);
+      placeBox(0.14, 0.14, span, mats.structuralSteel,  span * 0.5, tierY, 0, 0, towerGroup);
+    }
+
+    // Elevated Watchtower Cab Deck, Half-Walls, Slanted Roof & Access Ladder
+    placeBox(4.0, 0.22, 4.0, grateMat, 0, cabY, 0, 0, towerGroup);
+    placeBox(4.0, 1.15, 0.16, mats.hangarCladding, 0, cabY + 0.22, -1.92, 0, towerGroup);
+    placeBox(4.0, 1.15, 0.16, mats.hangarCladding, 0, cabY + 0.22,  1.92, 0, towerGroup);
+    placeBox(0.16, 1.15, 4.0, mats.hangarCladding,  1.92, cabY + 0.22, 0, 0, towerGroup);
+    placeBox(0.16, 1.15, 2.4, mats.hangarCladding, -1.92, cabY + 0.22, -0.8, 0, towerGroup);
+    // Cab corner posts & pitched roof overhang
+    for (const sx of [-1.85, 1.85]) {
+      for (const sz of [-1.85, 1.85]) {
+        placeBox(0.14, 2.5, 0.14, mats.structuralSteel, sx, cabY + 0.22, sz, 0, towerGroup);
+      }
+    }
+    const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.16, 4.8), mats.hangarCladding);
+    cabRoof.position.set(0, cabY + 2.78, 0);
+    cabRoof.rotation.z = 0.08;
+    cabRoof.castShadow = true;
+    towerGroup.add(cabRoof);
+
+    // Steel Ladder up to Cab (anchored onto concrete footing pad at y = 0!)
+    placeBox(0.65, 0.16, 0.9, mats.concrete, -1.85, 0.0, 1.35, 0, towerGroup);
+    for (let rung = 0; rung < 22; rung++) {
+      placeBox(0.05, 0.05, 0.65, mats.safetyYellow, -1.85, 0.42 + rung * 0.41, 1.35, 0, towerGroup);
+    }
+    placeBox(0.07, cabY + 0.2, 0.07, mats.structuralSteel, -1.85, 0.16, 1.02, 0, towerGroup);
+    placeBox(0.07, cabY + 0.2, 0.07, mats.structuralSteel, -1.85, 0.16, 1.68, 0, towerGroup);
+
+    // Rotating Searchlight Housing + Real SpotLight on Watchtower Rail
+    const searchlightPivot = new THREE.Group();
+    searchlightPivot.position.set(-1.95, cabY + 1.48, -1.2);
+    towerGroup.add(searchlightPivot);
+
+    const searchHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.65, 14), mats.gunmetal);
+    searchHousing.rotation.x = Math.PI * 0.5;
+    searchlightPivot.add(searchHousing);
+
+    const searchLens = new THREE.Mesh(
+      new THREE.CircleGeometry(0.26, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfff3d1 })
+    );
+    searchLens.position.z = 0.33;
+    searchlightPivot.add(searchLens);
+
+    const towerSpot = new THREE.SpotLight(0xffe8b8, 95, 58, Math.PI * 0.16, 0.45, 1.4);
+    towerSpot.position.set(19 - 1.95, cabY + 1.48, 14 - 1.2);
+    towerSpot.target.position.set(2, 0, 2);
+    scene.add(towerSpot);
+    scene.add(towerSpot.target);
+
+    // =========================================================================
+    // 5. INSTANCED PROPS (Sandbags, Jersey Barriers, Barrels, Crates, Wall, Wire)
+    // =========================================================================
+    const dummy = new THREE.Object3D();
+
+    // 5A. Perimeter Blast Wall Panels & Posts + Coiled Razor Wire
+    const perimHalf = 42;
+    const wallPanels = [];
+    const wallPosts = [];
+    const razorCoils = [];
+
+    function addWallRun(x1, z1, x2, z2, skipGate = false) {
+      const dx = x2 - x1, dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const steps = Math.round(len / 4.0);
+      const ang = Math.atan2(dx, dz);
+      for (let i = 0; i < steps; i++) {
+        if (skipGate && (i === Math.floor(steps / 2) || i === Math.floor(steps / 2) - 1)) continue;
+        const t0 = i / steps;
+        const tMid = (i + 0.5) / steps;
+        wallPosts.push({ x: x1 + dx * t0, z: z1 + dz * t0, rot: ang });
+        wallPanels.push({ x: x1 + dx * tMid, z: z1 + dz * tMid, rot: ang });
+        razorCoils.push({ x: x1 + dx * tMid, z: z1 + dz * tMid, rot: ang });
+      }
+    }
+
+    addWallRun(-perimHalf, -perimHalf,  perimHalf, -perimHalf, true);  // North gate under overpass
+    addWallRun( perimHalf, -perimHalf,  perimHalf,  perimHalf, false); // East wall
+    addWallRun( perimHalf,  perimHalf, -perimHalf,  perimHalf, true);  // South entrance gate
+    addWallRun(-perimHalf,  perimHalf, -perimHalf, -perimHalf, false); // West wall
+
+    const wallPanelGeo = new THREE.BoxGeometry(0.55, 4.2, 3.85);
+    wallPanelGeo.setAttribute('uv1', wallPanelGeo.attributes.uv);
+    const instWallPanels = new THREE.InstancedMesh(wallPanelGeo, mats.concrete, wallPanels.length);
+    instWallPanels.castShadow = true;
+    instWallPanels.receiveShadow = true;
+    wallPanels.forEach((p, idx) => {
+      dummy.position.set(p.x, 2.1, p.z);
+      dummy.rotation.set(0, p.rot, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      instWallPanels.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(instWallPanels);
+
+    const wallPostGeo = new THREE.BoxGeometry(0.82, 4.65, 0.82);
+    wallPostGeo.setAttribute('uv1', wallPostGeo.attributes.uv);
+    const instWallPosts = new THREE.InstancedMesh(wallPostGeo, mats.concrete, wallPosts.length);
+    instWallPosts.castShadow = true;
+    instWallPosts.receiveShadow = true;
+    wallPosts.forEach((p, idx) => {
+      dummy.position.set(p.x, 2.325, p.z);
+      dummy.rotation.set(0, p.rot, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      instWallPosts.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(instWallPosts);
+
+    // Coiled Helical Razor Wire along top of Perimeter Blast Wall
+    class HelixCurve extends THREE.Curve {
+      constructor(length = 3.85, radius = 0.36, turns = 9) {
+        super();
+        this.length = length;
+        this.radius = radius;
+        this.turns = turns;
+      }
+      getPoint(t, optionalTarget = new THREE.Vector3()) {
+        const angle = t * Math.PI * 2 * this.turns;
+        const x = Math.cos(angle) * this.radius;
+        const y = Math.sin(angle) * this.radius;
+        const z = (t - 0.5) * this.length;
+        return optionalTarget.set(x, y, z);
+      }
+    }
+    const razorGeo = new THREE.TubeGeometry(new HelixCurve(3.85, 0.34, 10), 72, 0.022, 5, false);
+    const razorMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa3ad,
+      roughness: 0.35,
+      metalness: 0.92,
+    });
+    const instRazor = new THREE.InstancedMesh(razorGeo, razorMat, razorCoils.length);
+    razorCoils.forEach((c, idx) => {
+      dummy.position.set(c.x, 4.56, c.z);
+      dummy.rotation.set(0, c.rot, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      instRazor.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(instRazor);
+
+    // 5B. Instanced Concrete Jersey Barriers (Extruded authentic New Jersey profile)
+    const jbShape = new THREE.Shape();
+    jbShape.moveTo(-0.42, 0.0);
+    jbShape.lineTo( 0.42, 0.0);
+    jbShape.lineTo( 0.42, 0.14);
+    jbShape.lineTo( 0.24, 0.38);
+    jbShape.lineTo( 0.14, 1.05);
+    jbShape.lineTo(-0.14, 1.05);
+    jbShape.lineTo(-0.24, 0.38);
+    jbShape.lineTo(-0.42, 0.14);
+    jbShape.closePath();
+
+    const jbGeo = new THREE.ExtrudeGeometry(jbShape, {
+      depth: 2.8,
+      bevelEnabled: true,
+      bevelThickness: 0.02,
+      bevelSize: 0.02,
+      bevelSegments: 1,
+    });
+    jbGeo.translate(0, 0, -1.4); // Center along Z, keep bottom at y = 0!
+    jbGeo.setAttribute('uv1', jbGeo.attributes.uv);
+
+    const barrierPlacements = [
+      // Central tactical fire-lane chicane
+      { x: -1.5, z:  2.8, rot:  0.22 },
+      { x:  1.4, z:  2.1, rot:  0.18 },
+      { x:  5.8, z:  1.2, rot: -0.35 },
+      { x:  8.5, z: -0.2, rot: -0.42 },
+      // South gate checkpoint
+      { x: -3.2, z: 34.0, rot:  1.57 },
+      { x:  3.2, z: 31.5, rot:  1.57 },
+      // Overpass rubble defensive line
+      { x:  7.5, z: -15.5, rot: 1.35 },
+      { x: 10.4, z: -14.8, rot: 1.25 },
+      // Hangar east apron cover
+      { x: -3.0, z: -9.5, rot:  0.05 },
+      { x: -3.0, z: -6.4, rot: -0.04 },
+      // Watchtower base protection
+      { x: 14.5, z: 11.2, rot:  0.75 },
+      { x: 16.5, z:  9.3, rot:  0.78 },
+    ];
+
+    const instBarriers = new THREE.InstancedMesh(jbGeo, mats.concrete, barrierPlacements.length);
+    instBarriers.castShadow = true;
+    instBarriers.receiveShadow = true;
+    barrierPlacements.forEach((b, idx) => {
+      dummy.position.set(b.x, 0, b.z);
+      dummy.rotation.set(0, b.rot, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      instBarriers.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(instBarriers);
+
+    // 5C. Instanced Woven Burlap Sandbag Bunkers
+    const sbGeo = new THREE.BoxGeometry(0.68, 0.22, 0.36, 4, 2, 2);
+    // Soften corners into pillowed sandbag silhouette while preserving y in [-0.11..0.11]
+    const sbPos = sbGeo.attributes.position;
+    for (let i = 0; i < sbPos.count; i++) {
+      let vx = sbPos.getX(i);
+      let vy = sbPos.getY(i);
+      let vz = sbPos.getZ(i);
+      const nx = vx / 0.34, ny = vy / 0.11, nz = vz / 0.18;
+      const bulge = 1.0 - 0.16 * (nx * nx * nz * nz) - 0.12 * (ny * ny);
+      sbPos.setXYZ(i, vx * bulge, vy, vz * bulge);
+    }
+    sbGeo.computeVertexNormals();
+    sbGeo.setAttribute('uv1', sbGeo.attributes.uv);
+
+    const sandbagTransforms = [];
+    function addSandbagWall(cx, cz, rotY, cols = 5, rows = 4) {
+      const cos = Math.cos(rotY), sin = Math.sin(rotY);
+      for (let r = 0; r < rows; r++) {
+        const count = cols - (r % 2);
+        for (let c = 0; c < count; c++) {
+          const localX = (c - (count - 1) * 0.5) * 0.66;
+          const localZ = rng.range(-0.02, 0.02);
+          const wx = cx + localX * cos - localZ * sin;
+          const wz = cz + localX * sin + localZ * cos;
+          sandbagTransforms.push({
+            x: wx,
+            y: 0.11 + r * 0.205,
+            z: wz,
+            rot: rotY + rng.range(-0.06, 0.06),
+          });
+        }
+      }
+    }
+
+    addSandbagWall(-1.8, -1.2, 0.3, 5, 4);
+    addSandbagWall(12.2,  2.5, -0.6, 6, 4);
+    addSandbagWall(-7.5,  9.2, 0.1, 5, 3);
+    addSandbagWall(14.8, 15.5, -0.9, 4, 4);
+
+    const instSandbags = new THREE.InstancedMesh(sbGeo, mats.burlap, sandbagTransforms.length);
+    instSandbags.castShadow = true;
+    instSandbags.receiveShadow = true;
+    sandbagTransforms.forEach((s, idx) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(0, s.rot, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      instSandbags.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(instSandbags);
+
+    // 5D. Instanced 55-Gallon Oil Barrels & Tactical Supply Crates
+    const barrelGeo = new THREE.CylinderGeometry(0.31, 0.31, 0.92, 18);
+    barrelGeo.setAttribute('uv1', barrelGeo.attributes.uv);
+    const barrelCoords = [
+      { x: -5.2, y: 0.0,  z: -2.2 }, // Burning barrel near warehouse east bay!
+      { x: -5.9, y: 0.0,  z: -2.7 },
+      { x: -10.5, y: 0.16, z: -2.0 },
+      { x: -10.5, y: 0.16, z: -1.2 },
+      { x:  6.2, y: 0.0,  z: -5.2 },
+      { x:  6.9, y: 0.0,  z: -5.0 },
+      { x: 15.8, y: 0.0,  z: -7.0 },
+      { x: 20.8, y: 0.0,  z: 11.8 },
+    ];
+    const instBarrels = new THREE.InstancedMesh(barrelGeo, mats.barrelHazard, barrelCoords.length);
+    instBarrels.castShadow = true;
+    instBarrels.receiveShadow = true;
+    barrelCoords.forEach((b, idx) => {
+      dummy.position.set(b.x, b.y + 0.46, b.z);
+      dummy.rotation.set(0, idx * 0.7, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      instBarrels.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(instBarrels);
+
+    const crateGeo = new THREE.BoxGeometry(1.05, 0.78, 0.82);
+    crateGeo.setAttribute('uv1', crateGeo.attributes.uv);
+    const crateCoords = [
+      { x: -12.0, y: 0.16, z:  2.2, rot: 0.1 },
+      { x: -12.0, y: 0.94, z:  2.2, rot: 0.25 },
+      { x: -10.7, y: 0.16, z:  2.4, rot: -0.15 },
+      { x:   1.4, y: 0.0,  z: -4.2, rot: 0.4 },
+      { x:   4.2, y: 0.0,  z:  8.5, rot: -0.3 },
+      { x:  12.6, y: 0.0,  z: -9.8, rot: 0.8 },
+    ];
+    const instCrates = new THREE.InstancedMesh(crateGeo, mats.polymerFDE, crateCoords.length);
+    instCrates.castShadow = true;
+    instCrates.receiveShadow = true;
+    crateCoords.forEach((c, idx) => {
+      dummy.position.set(c.x, c.y + 0.39, c.z);
+      dummy.rotation.set(0, c.rot, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      instCrates.setMatrixAt(idx, dummy.matrix);
+    });
+    scene.add(instCrates);
+
+    // =========================================================================
+    // 6. COLLAPSING GLOWING RED SAFE-ZONE RING (Custom Spatial Fresnel Shader)
+    // =========================================================================
+    const redZoneUniforms = {
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(0xff1e2d) },
+    };
+
+    const redZoneMat = new THREE.ShaderMaterial({
+      uniforms: redZoneUniforms,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */`
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vNormalW;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform float uTime;
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vNormalW;
+
+        void main() {
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float fresnel = pow(1.0 - abs(dot(vNormalW, viewDir)), 1.65);
+
+          // Vertical height fade (bright energy base at y=0, fades smoothly into dusk sky)
+          float heightFade = pow(1.0 - clamp(vUv.y, 0.0, 1.0), 1.75);
+          float groundLine = smoothstep(0.05, 0.0, vUv.y) * 1.4;
+
+          // Scrolling hex-grid / tactical pulse bands
+          float scanA = sin(vWorldPos.y * 2.4 - uTime * 3.2) * 0.5 + 0.5;
+          float scanB = sin(vUv.x * 180.0 + uTime * 1.5) * sin(vWorldPos.y * 3.6 + uTime * 2.0);
+          float lattice = smoothstep(0.55, 0.95, scanB) * 0.45;
+          float shimmer = 0.55 + 0.45 * scanA + lattice;
+
+          float alpha = (heightFade * (0.22 + 0.55 * fresnel) * shimmer + groundLine) * 0.62;
+          gl_FragColor = vec4(uColor * (1.35 + lattice), clamp(alpha, 0.0, 0.95));
+        }
+      `,
+    });
+
+    const redZoneGeo = new THREE.CylinderGeometry(1, 1, 34, 96, 1, true);
+    redZoneGeo.translate(0, 17, 0); // Bottom anchored cleanly at y = 0
+    const redZoneMesh = new THREE.Mesh(redZoneGeo, redZoneMat);
+    redZoneMesh.scale.set(66, 1, 66);
+    scene.add(redZoneMesh);
+
+    // =========================================================================
+    // 7. HERO MODELS: HIGH-DETAIL M4A1 CQB & ARTICULATED TACTICAL AI BOTS
+    // =========================================================================
+    setBoot(82, 'Assembling First-Person M4A1 CQB & Articulated AI Bots...');
+
+    function buildM4A1Model({ includeOpticReticle = true, scale = 1.0 } = {}) {
+      const gun = new THREE.Group();
+
+      const addPart = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        m.rotation.set(rx, ry, rz);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        gun.add(m);
+        return m;
+      };
+
+      // Upper & Lower Forged Receivers (along -Z forward axis)
+      addPart(new THREE.BoxGeometry(0.044, 0.052, 0.21), mats.gunmetal, 0, 0.032, 0.0);
+      addPart(new THREE.BoxGeometry(0.042, 0.054, 0.17), mats.gunmetal, 0, -0.018, 0.015);
+      // Brass deflector & forward assist
+      addPart(new THREE.BoxGeometry(0.016, 0.02, 0.026), mats.gunmetal, 0.026, 0.035, 0.055);
+      addPart(new THREE.CylinderGeometry(0.007, 0.007, 0.032, 10), mats.gunmetal, 0.025, 0.028, 0.085, Math.PI * 0.45, 0.2, 0);
+      // Ejection port dust cover
+      addPart(new THREE.BoxGeometry(0.004, 0.022, 0.072), mats.structuralSteel, 0.023, 0.034, -0.01);
+      // Charging handle T-latch
+      addPart(new THREE.BoxGeometry(0.054, 0.012, 0.022), mats.gunmetal, 0, 0.052, 0.108);
+
+      // Magwell + Curved 30-Round STANAG / PMAG Magazine
+      addPart(new THREE.BoxGeometry(0.045, 0.048, 0.074), mats.gunmetal, 0, -0.048, -0.038);
+      addPart(new THREE.BoxGeometry(0.032, 0.105, 0.062), mats.polymerFDE, 0, -0.115, -0.044, 0.12, 0, 0);
+      addPart(new THREE.BoxGeometry(0.032, 0.095, 0.060), mats.polymerFDE, 0, -0.195, -0.062, 0.28, 0, 0);
+
+      // Trigger Guard, Trigger & Ergonomic Pistol Grip
+      addPart(new THREE.BoxGeometry(0.014, 0.005, 0.052), mats.gunmetal, 0, -0.056, 0.025);
+      addPart(new THREE.BoxGeometry(0.005, 0.024, 0.007), mats.structuralSteel, 0, -0.042, 0.03, -0.35, 0, 0);
+      addPart(new THREE.BoxGeometry(0.034, 0.118, 0.046), mats.polymerFDE, 0, -0.092, 0.078, -0.34, 0, 0);
+
+      // Buffer Tube & Collapsible Crane SOPMOD Stock
+      addPart(new THREE.CylinderGeometry(0.017, 0.017, 0.19, 14), mats.gunmetal, 0, 0.028, 0.195, Math.PI * 0.5, 0, 0);
+      addPart(new THREE.BoxGeometry(0.046, 0.062, 0.145), mats.polymerFDE, 0, 0.022, 0.235);
+      addPart(new THREE.BoxGeometry(0.038, 0.115, 0.032), mats.polymerFDE, 0, -0.006, 0.295);
+      addPart(new THREE.BoxGeometry(0.040, 0.118, 0.014), mats.darkUniform, 0, -0.006, 0.316); // Rubber buttpad
+
+      // Free-Float Quad Picatinny Handguard (CQB 10.5" MK18 style)
+      addPart(new THREE.BoxGeometry(0.050, 0.054, 0.245), mats.gunmetal, 0, 0.028, -0.228);
+      // Top continuous Picatinny Rail Teeth (Receiver + Handguard)
+      for (let t = 0; t < 22; t++) {
+        const tz = 0.09 - t * 0.02;
+        addPart(new THREE.BoxGeometry(0.022, 0.007, 0.011), mats.gunmetal, 0, 0.061, tz);
+      }
+      // Side Picatinny rail ribs & vertical foregrip
+      for (let t = 0; t < 10; t++) {
+        const tz = -0.12 - t * 0.022;
+        addPart(new THREE.BoxGeometry(0.007, 0.018, 0.012), mats.gunmetal,  0.027, 0.028, tz);
+        addPart(new THREE.BoxGeometry(0.007, 0.018, 0.012), mats.gunmetal, -0.027, 0.028, tz);
+      }
+      // Stubby CQB Vertical Foregrip
+      addPart(new THREE.CylinderGeometry(0.016, 0.015, 0.088, 12), mats.polymerFDE, 0, -0.042, -0.235);
+
+      // CQB Barrel & Quick-Detach Tactical Suppressor
+      addPart(new THREE.CylinderGeometry(0.010, 0.011, 0.14, 14), mats.structuralSteel, 0, 0.028, -0.37, Math.PI * 0.5, 0, 0);
+      addPart(new THREE.CylinderGeometry(0.021, 0.021, 0.175, 20), mats.gunmetal, 0, 0.028, -0.49, Math.PI * 0.5, 0, 0);
+      // Suppressor locking collar & muzzle bore recess
+      addPart(new THREE.CylinderGeometry(0.023, 0.023, 0.024, 18), mats.structuralSteel, 0, 0.028, -0.408, Math.PI * 0.5, 0, 0);
+      addPart(new THREE.CylinderGeometry(0.008, 0.008, 0.01, 12), mats.darkUniform, 0, 0.028, -0.575, Math.PI * 0.5, 0, 0);
+
+      // Weapon-Mounted Tactical Flashlight (Right Rail)
+      addPart(new THREE.CylinderGeometry(0.013, 0.013, 0.105, 14), mats.gunmetal, 0.038, 0.032, -0.29, Math.PI * 0.5, 0, 0);
+      addPart(new THREE.CylinderGeometry(0.017, 0.014, 0.032, 16), mats.structuralSteel, 0.038, 0.032, -0.352, Math.PI * 0.5, 0, 0);
+      const flashLens = new THREE.Mesh(
+        new THREE.CircleGeometry(0.015, 14),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+      );
+      flashLens.position.set(0.038, 0.032, -0.369);
+      flashLens.rotation.y = Math.PI;
+      gun.add(flashLens);
+
+      // EOTech-Style Holographic Weapon Sight (with translucent lens & glowing reticle)
+      const holoX = 0, holoY = 0.068, holoZ = -0.025;
+      // Base clamp & battery compartment
+      addPart(new THREE.BoxGeometry(0.044, 0.018, 0.095), mats.gunmetal, holoX, holoY + 0.006, holoZ);
+      // Protective aluminum hood walls & arch
+      addPart(new THREE.BoxGeometry(0.006, 0.042, 0.058), mats.polymerFDE, holoX - 0.022, holoY + 0.034, holoZ + 0.008);
+      addPart(new THREE.BoxGeometry(0.006, 0.042, 0.058), mats.polymerFDE, holoX + 0.022, holoY + 0.034, holoZ + 0.008);
+      addPart(new THREE.BoxGeometry(0.050, 0.006, 0.058), mats.polymerFDE, holoX, holoY + 0.056, holoZ + 0.008);
+
+      // Translucent Reflective Optic Glass Window
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x67e8f9,
+        transparent: true,
+        opacity: 0.22,
+        roughness: 0.05,
+        metalness: 0.1,
+        side: THREE.DoubleSide,
+      });
+      const lensPane = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.034), glassMat);
+      lensPane.position.set(holoX, holoY + 0.034, holoZ + 0.008);
+      gun.add(lensPane);
+
+      if (includeOpticReticle) {
+        // Glowing Procedural Holographic Circle-Dot Reticle (triggers subtle UnrealBloom!)
+        const retMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          vertexShader: /* glsl */`
+            varying vec2 vUv;
+            void main() {
+              vUv = uv * 2.0 - 1.0;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: /* glsl */`
+            varying vec2 vUv;
+            void main() {
+              float r = length(vUv);
+              float ring = smoothstep(0.06, 0.0, abs(r - 0.52));
+              float dotCenter = smoothstep(0.09, 0.0, r);
+              // 4 cardinal ticks on holographic ring
+              float ticks = (abs(vUv.x) < 0.035 || abs(vUv.y) < 0.035) && r > 0.42 && r < 0.72 ? 1.0 : 0.0;
+              float mask = clamp(ring + dotCenter + ticks * 0.85, 0.0, 1.0);
+              if (mask < 0.02) discard;
+              gl_FragColor = vec4(vec3(1.0, 0.16, 0.12) * 2.4, mask * 0.95);
+            }
+          `,
+        });
+        const reticlePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.024, 0.024), retMat);
+        reticlePlane.position.set(holoX, holoY + 0.034, holoZ + 0.01);
+        gun.add(reticlePlane);
+      }
+
+      gun.scale.setScalar(scale);
+      return gun;
+    }
+
+    // Build Hero First-Person M4A1 CQB Operator Rig (firmly grounded at y = 0 with full tactical lower body & torso!)
+    const fpHeroRig = new THREE.Group();
+    fpHeroRig.position.set(0.8, 1.44, 8.4);
+    fpHeroRig.rotation.y = 0.24;
+    scene.add(fpHeroRig);
+
+    // Grounded Operator Stance (boots planted at y = 0, legs & plate-carrier torso connecting seamlessly to gloved arms)
+    const heroOperatorBase = new THREE.Group();
+    heroOperatorBase.position.set(0.8, 0.0, 8.68);
+    heroOperatorBase.rotation.y = 0.24;
+    scene.add(heroOperatorBase);
+
+    for (const sx of [-1, 1]) {
+      placeBox(0.13, 0.10, 0.28, mats.gunmetal, sx * 0.16, 0.0, sx * 0.05, 0, heroOperatorBase);
+      placeBox(0.12, 0.42, 0.14, mats.darkUniform, sx * 0.16, 0.10, sx * 0.04, 0, heroOperatorBase);
+      placeBox(0.12, 0.11, 0.06, mats.polymerFDE, sx * 0.16, 0.46, sx * 0.04 - 0.06, 0, heroOperatorBase);
+      placeBox(0.14, 0.44, 0.16, mats.darkUniform, sx * 0.15, 0.52, sx * 0.02, 0, heroOperatorBase);
+    }
+    placeBox(0.36, 0.18, 0.24, mats.darkUniform, 0, 0.94, 0.0, 0, heroOperatorBase);
+    placeBox(0.40, 0.44, 0.26, mats.tacticalNylon, 0, 1.10, 0.02, 0, heroOperatorBase);
+
+    // Sandbag firing rest in front of Hero Operator (grounded at y = 0)
+    placeBox(1.15, 0.95, 0.55, mats.concrete, 0.68, 0.0, 7.82, 0.24, scene);
+    placeBox(0.68, 0.18, 0.36, mats.burlap, 0.68, 0.95, 7.82, 0.24, scene);
+
+    const heroWeaponPivot = new THREE.Group();
+    fpHeroRig.add(heroWeaponPivot);
+
+    const heroM4A1 = buildM4A1Model({ includeOpticReticle: true, scale: 1.45 });
+    heroWeaponPivot.add(heroM4A1);
+
+    // Tactical Gloved First-Person Arms gripping pistol grip & CQB foregrip
+    function addGlovedArm(shoulderPos, elbowPos, handPos) {
+      const armGroup = new THREE.Group();
+      const makeLimb = (pA, pB, rTop, rBot, mat) => {
+        const dir = new THREE.Vector3().subVectors(pB, pA);
+        const len = dir.length();
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, 12), mat);
+        mesh.position.copy(pA).addScaledVector(dir, 0.5);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+        mesh.castShadow = true;
+        armGroup.add(mesh);
+      };
+      // rolled combat sleeve + forearm + hard-knuckle tactical glove
+      makeLimb(shoulderPos, elbowPos, 0.068, 0.058, mats.tacticalNylon);
+      makeLimb(elbowPos, handPos, 0.055, 0.044, mats.darkUniform);
+
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.075, 0.088), mats.tacticalNylon);
+      palm.position.copy(handPos);
+      palm.castShadow = true;
+      armGroup.add(palm);
+
+      const knuckleGuard = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.022, 0.042), mats.polymerFDE);
+      knuckleGuard.position.copy(handPos).add(new THREE.Vector3(0, 0.028, 0.01));
+      armGroup.add(knuckleGuard);
+
+      heroWeaponPivot.add(armGroup);
+    }
+
+    // Right Firing Arm (gripping M4A1 pistol grip, anchored directly to operator shoulder)
+    addGlovedArm(
+      new THREE.Vector3(0.21, -0.06, 0.30),
+      new THREE.Vector3(0.18, -0.22, 0.24),
+      new THREE.Vector3(0.01, -0.125, 0.11)
+    );
+    // Left Support C-Clamp Arm (gripping CQB foregrip & handguard, anchored to left shoulder)
+    addGlovedArm(
+      new THREE.Vector3(-0.21, -0.06, 0.28),
+      new THREE.Vector3(-0.18, -0.19, 0.02),
+      new THREE.Vector3(-0.015, -0.055, -0.33)
+    );
+
+    // Subtle key light on M4A1 CQB receiver & holographic optic for inspection preset
+    const m4KeyLight = new THREE.PointLight(0xffd9a8, 2.2, 4.5, 1.5);
+    m4KeyLight.position.set(1.25, 1.95, 8.1);
+    scene.add(m4KeyLight);
+
+    // 7B. Articulated Tactical AI Bots (Helmets, Visors, Plate Carriers, Boots, Rifles, Grounded y = 0)
+    const animatedBots = [];
+
+    function createArticulatedBot({ pose = 'crouch' } = {}) {
+      const bot = new THREE.Group(); // Root origin sits strictly at sole of boots (y = 0 local)!
+      const isCrouch = pose === 'crouch';
+
+      const pelvisY = isCrouch ? 0.68 : 0.96;
+
+      // Pelvis & Tactical Belt
+      placeBox(0.34, 0.16, 0.22, mats.darkUniform, 0, pelvisY - 0.08, 0, 0, bot);
+      placeBox(0.36, 0.06, 0.24, mats.tacticalNylon, 0, pelvisY + 0.02, 0, 0, bot);
+
+      // Articulated Legs & Combat Boots (feet firmly planted on y = 0)
+      const placeLeg = (side, footX, footZ, kneeX, kneeY, kneeZ) => {
+        // Combat boot sole + ankle upper
+        placeBox(0.12, 0.09, 0.26, mats.gunmetal, footX, 0.0, footZ, 0, bot);
+        placeBox(0.11, 0.12, 0.14, mats.polymerFDE, footX, 0.09, footZ + 0.03, 0, bot);
+
+        const ankle = new THREE.Vector3(footX, 0.18, footZ + 0.03);
+        const knee = new THREE.Vector3(kneeX, kneeY, kneeZ);
+        const hip = new THREE.Vector3(side * 0.11, pelvisY - 0.03, 0);
+
+        const addBone = (a, b, r1, r2) => {
+          const dir = new THREE.Vector3().subVectors(b, a);
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, dir.length(), 10), mats.darkUniform);
+          m.position.copy(a).addScaledVector(dir, 0.5);
+          m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+          m.castShadow = true;
+          m.receiveShadow = true;
+          bot.add(m);
+        };
+        addBone(knee, ankle, 0.072, 0.058); // Shin
+        addBone(hip, knee, 0.086, 0.074);   // Thigh
+
+        // Molded Polymer Knee Pad
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.06), mats.polymerFDE);
+        pad.position.set(kneeX, kneeY, kneeZ - 0.06);
+        pad.castShadow = true;
+        bot.add(pad);
+      };
+
+      if (isCrouch) {
+        // Tactical firing crouch behind cover (-Z forward)
+        placeLeg(-1, -0.15, -0.14, -0.15, 0.44, -0.28);
+        placeLeg( 1,  0.15,  0.22,  0.15, 0.25, -0.04);
+      } else {
+        // Wide ready combat stance (-Z forward)
+        placeLeg(-1, -0.14, -0.08, -0.14, 0.50, -0.12);
+        placeLeg( 1,  0.15,  0.10,  0.15, 0.50,  0.04);
+      }
+
+      // Upper Body Pivot (for breathing & scanning sweep)
+      const torsoPivot = new THREE.Group();
+      torsoPivot.position.set(0, pelvisY + 0.06, 0);
+      if (isCrouch) torsoPivot.rotation.x = -0.14;
+      bot.add(torsoPivot);
+
+      // Torso + Tactical Plate Carrier + Mag Pouches + Radio Antenna
+      placeBox(0.38, 0.46, 0.23, mats.darkUniform, 0, 0.0, 0, 0, torsoPivot);
+      placeBox(0.36, 0.36, 0.28, mats.tacticalNylon, 0, 0.05, 0, 0, torsoPivot);
+      // 3 Front STANAG Magazine Pouches
+      for (const px of [-0.10, 0.0, 0.10]) {
+        placeBox(0.08, 0.14, 0.05, mats.polymerFDE, px, 0.07, -0.16, 0, torsoPivot);
+      }
+      // Back hydration pack & comms whip antenna
+      placeBox(0.26, 0.32, 0.09, mats.tacticalNylon, 0, 0.08, 0.17, 0, torsoPivot);
+      placeBox(0.012, 0.42, 0.012, mats.gunmetal, -0.13, 0.36, 0.16, 0, torsoPivot);
+
+      // Head, Balaclava, FAST Tactical Helmet, NVG Shroud & Smooth Spherical Ballistic Visor
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.52, -0.01);
+      torsoPivot.add(headGroup);
+
+      const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 16), mats.darkUniform);
+      cranium.position.y = 0.08;
+      cranium.castShadow = true;
+      headGroup.add(cranium);
+
+      const helmet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.138, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        mats.tacticalNylon
+      );
+      helmet.position.y = 0.102;
+      helmet.castShadow = true;
+      headGroup.add(helmet);
+
+      // Helmet ARC side rails & NVG mount shroud
+      placeBox(0.28, 0.030, 0.14, mats.polymerFDE, 0, 0.11, 0.01, 0, headGroup);
+      placeBox(0.048, 0.045, 0.03, mats.gunmetal, 0, 0.15, -0.135, 0, headGroup);
+
+      // Smooth Curved Spherical Ballistic Visor Shield
+      const visor = new THREE.Mesh(
+        new THREE.SphereGeometry(0.125, 28, 16, -Math.PI * 0.85, Math.PI * 0.70, Math.PI * 0.34, Math.PI * 0.24),
+        mats.visorGlass
+      );
+      visor.position.set(0, 0.086, -0.006);
+      headGroup.add(visor);
+
+      // Articulated Arms holding M4A1 CQB Rifle at Shoulder Ready
+      const weaponHolder = new THREE.Group();
+      weaponHolder.position.set(0.09, 0.34, -0.22);
+      torsoPivot.add(weaponHolder);
+
+      const botRifle = buildM4A1Model({ includeOpticReticle: false, scale: 0.95 });
+      weaponHolder.add(botRifle);
+
+      const addBotArm = (sx, elbowPos, gripPos) => {
+        const shoulder = new THREE.Vector3(sx * 0.23, 0.38, 0);
+        const mkSeg = (a, b, r1, r2, m) => {
+          const d = new THREE.Vector3().subVectors(b, a);
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, d.length(), 10), m);
+          cyl.position.copy(a).addScaledVector(d, 0.5);
+          cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+          cyl.castShadow = true;
+          torsoPivot.add(cyl);
+        };
+        // Shoulder deltoid pad
+        const pad = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 10), mats.tacticalNylon);
+        pad.position.copy(shoulder);
+        torsoPivot.add(pad);
+
+        mkSeg(shoulder, elbowPos, 0.062, 0.052, mats.darkUniform);
+        mkSeg(elbowPos, gripPos, 0.050, 0.042, mats.tacticalNylon);
+      };
+
+      addBotArm( 1, new THREE.Vector3( 0.24, 0.18, -0.08), new THREE.Vector3(0.09, 0.26, -0.15));
+      addBotArm(-1, new THREE.Vector3(-0.18, 0.20, -0.22), new THREE.Vector3(0.08, 0.30, -0.44));
+
+      return { root: bot, torsoPivot, headGroup, weaponHolder };
+    }
+
+    // Bot 1 (Hero AI Bot Preset Subject): Crouched cleanly behind central jersey barrier (1.4, 2.1, rot 0.18) with boots planted on y = 0 and rifle clearing top of barrier!
+    const bot1 = createArticulatedBot({ pose: 'crouch' });
+    bot1.root.position.set(2.35, 0.0, 2.45);
+    bot1.root.rotation.y = 1.15;
+    scene.add(bot1.root);
+    animatedBots.push({ ...bot1, mode: 'scan', baseRot: 1.15, phase: 0.0 });
+
+    // Bot 2: Crouched cleanly behind overpass defensive barrier (7.5, -15.5, rot 1.35) aiming south into yard
+    const bot2 = createArticulatedBot({ pose: 'crouch' });
+    bot2.root.position.set(7.9, 0.0, -16.45);
+    bot2.root.rotation.y = -2.9;
+    scene.add(bot2.root);
+    animatedBots.push({ ...bot2, mode: 'scan', baseRot: -2.9, phase: 1.9 });
+
+    // Bot 3: Patrolling elevated Warehouse Catwalk (y = catwalk deck top = 4.74)
+    const bot3 = createArticulatedBot({ pose: 'stand' });
+    bot3.root.position.set(-14 - whWidth * 0.5 + 1.55, catwalkY + 0.14, -6.0);
+    bot3.root.rotation.y = 0;
+    scene.add(bot3.root);
+    animatedBots.push({
+      ...bot3,
+      mode: 'patrol',
+      patrolX: -14 - whWidth * 0.5 + 1.55,
+      patrolY: catwalkY + 0.14,
+      zMin: -14.0,
+      zMax: 3.5,
+      phase: 0.4,
+    });
+
+    // Bot 4: Perched on Guard Watchtower Elevated Cab (y = cabY + 0.22 = 9.42)
+    const bot4 = createArticulatedBot({ pose: 'stand' });
+    bot4.root.position.set(19.0, cabY + 0.22, 13.6);
+    bot4.root.rotation.y = 0.72;
+    scene.add(bot4.root);
+    animatedBots.push({ ...bot4, mode: 'scan', baseRot: 0.72, phase: 3.4 });
+
+    // =========================================================================
+    // 8. VOLUMETRIC FLOODLIGHT CONES & ATMOSPHERIC FX (Dust, Fire/Smoke, Tracers)
+    // =========================================================================
+    setBoot(92, 'Compiling Volumetric Shaders, Particles & Post-Processing...');
+
+    function createVolumetricConeMesh({ origin, target, topRadius, bottomRadius, color, opacity }) {
+      const dir = new THREE.Vector3().subVectors(target, origin);
+      const len = dir.length();
+      const geo = new THREE.CylinderGeometry(topRadius, bottomRadius, len, 28, 1, true);
+      // Shift cylinder so top cap sits at local (0,0,0) and extends along -Y
+      geo.translate(0, -len * 0.5, 0);
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: color },
+          uOpacity: { value: opacity },
+        },
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        vertexShader: /* glsl */`
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */`
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+
+          void main() {
+            vec3 viewDir = normalize(cameraPosition - vWorldPos);
+            // Smooth Fresnel edge falloff (from godot-shaders Fresnel pattern)
+            float fresnel = pow(abs(dot(vNormalW, viewDir)), 1.9);
+            // Axial attenuation from bright lamp housing (vUv.y=1) to soft ground pool (vUv.y=0)
+            float longFade = pow(vUv.y, 1.25) * smoothstep(0.0, 0.16, vUv.y);
+            float alpha = fresnel * longFade * uOpacity;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `,
+      });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(origin);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize());
+      mesh.renderOrder = 5;
+      scene.add(mesh);
+      return { mesh, len };
+    }
+
+    for (const src of volumetricSources) {
+      createVolumetricConeMesh(src);
+    }
+
+    // Dynamic Watchtower Volumetric Beam synced with rotating searchlight
+    const towerBeamOrigin = new THREE.Vector3(19 - 1.95, cabY + 1.48, 14 - 1.2);
+    const towerVolBeam = createVolumetricConeMesh({
+      origin: towerBeamOrigin,
+      target: new THREE.Vector3(2, 0, 2),
+      topRadius: 0.28,
+      bottomRadius: 6.2,
+      color: new THREE.Color(0xffe7b3),
+      opacity: 0.20,
+    });
+
+    // Soft radial sprite texture for dust motes, fire embers & smoke puffs
+    function createSoftParticleTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grad.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+      grad.addColorStop(0.45, 'rgba(255,255,255,0.45)');
+      grad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    const softSpriteTex = createSoftParticleTexture();
+
+    // 8A. Drifting Desert Dust Motes catching Golden-Hour Sun
+    const dustCount = 650;
+    const dustGeo = new THREE.BufferGeometry();
+    const dustPos = new Float32Array(dustCount * 3);
+    const dustSeeds = new Float32Array(dustCount);
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3]     = rng.range(-40, 40);
+      dustPos[i * 3 + 1] = rng.range(0.3, 15.0);
+      dustPos[i * 3 + 2] = rng.range(-40, 40);
+      dustSeeds[i] = rng.next() * Math.PI * 2;
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustMat = new THREE.PointsMaterial({
+      map: softSpriteTex,
+      color: 0xffc98b,
+      size: 0.24,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    scene.add(dustPoints);
+
+    // 8B. Burning Barrel Flame & Rising Black Smoke Plume near Warehouse East Apron (-5.2, 0.92, -2.2)
+    const fireOrigin = new THREE.Vector3(-5.2, 0.92, -2.2);
+    const fireLight = new THREE.PointLight(0xff6a1a, 18, 14, 1.6);
+    fireLight.position.set(fireOrigin.x, fireOrigin.y + 0.45, fireOrigin.z);
+    scene.add(fireLight);
+
+    // Glowing ember/flame core inside barrel top
+    const flameMat = new THREE.MeshBasicMaterial({
+      map: softSpriteTex,
+      color: 0xff7b1c,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const flamePlanes = [];
+    for (let f = 0; f < 3; f++) {
+      const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.15), flameMat);
+      fp.position.set(fireOrigin.x, fireOrigin.y + 0.35, fireOrigin.z);
+      fp.rotation.y = (f * Math.PI) / 3;
+      scene.add(fp);
+      flamePlanes.push(fp);
+    }
+
+    // Rising Billowing Black Smoke Plume (Instanced camera-facing quads)
+    const smokeCount = 52;
+    const smokeQuadGeo = new THREE.PlaneGeometry(1, 1);
+    const smokeMat = new THREE.MeshBasicMaterial({
+      map: softSpriteTex,
+      color: 0x16181d,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+    });
+    const smokeInst = new THREE.InstancedMesh(smokeQuadGeo, smokeMat, smokeCount);
+    smokeInst.frustumCulled = false;
+    scene.add(smokeInst);
+
+    const smokeParticles = [];
+    for (let i = 0; i < smokeCount; i++) {
+      smokeParticles.push({
+        age: i / smokeCount,
+        speed: rng.range(0.065, 0.095),
+        swirl: rng.range(0, Math.PI * 2),
+        driftX: rng.range(1.8, 3.4),
+        driftZ: rng.range(-1.4, 0.8),
+      });
+    }
+
+    // 8C. Tactical Muzzle-Flash & Tracer Light Streaks (Freezes cleanly in Slow Motion!)
+    const tracerGroup = new THREE.Group();
+    scene.add(tracerGroup);
+
+    const tracerMat = new THREE.MeshBasicMaterial({
+      color: 0xffb347,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+    });
+    const muzzleFlashMat = new THREE.MeshBasicMaterial({
+      map: softSpriteTex,
+      color: 0xffcf70,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+
+    // Active tactical crossfire lanes (Hero M4 -> Overpass Bot; Bot 1 -> Hangar; Overpass Bot -> Barrier)
+    const tracerLanes = [
+      {
+        start: new THREE.Vector3(0.62, 1.50, 7.56),
+        end: new THREE.Vector3(7.8, 1.15, -15.6),
+        period: 1.35,
+        offset: 0.0,
+        hasMuzzle: true,
+      },
+      {
+        start: new THREE.Vector3(0.62, 1.50, 7.56),
+        end: new THREE.Vector3(8.1, 1.25, -15.8),
+        period: 1.35,
+        offset: 0.16,
+        hasMuzzle: false,
+      },
+      {
+        start: new THREE.Vector3(1.62, 1.12, 2.15),
+        end: new THREE.Vector3(-8.5, 4.9, -6.5),
+        period: 1.65,
+        offset: 0.55,
+        hasMuzzle: true,
+      },
+      {
+        start: new THREE.Vector3(7.9, 1.12, -15.6),
+        end: new THREE.Vector3(1.5, 0.92, 2.0),
+        period: 1.85,
+        offset: 0.95,
+        hasMuzzle: true,
+      },
+    ];
+
+    const tracerObjects = tracerLanes.map((lane) => {
+      const streakGeo = new THREE.CylinderGeometry(0.016, 0.004, 2.6, 8);
+      streakGeo.rotateX(Math.PI * 0.5);
+      const streak = new THREE.Mesh(streakGeo, tracerMat);
+      tracerGroup.add(streak);
+
+      let flash = null;
+      if (lane.hasMuzzle) {
+        flash = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), muzzleFlashMat.clone());
+        flash.position.copy(lane.start);
+        tracerGroup.add(flash);
+      }
+      return { ...lane, streak, flash };
+    });
+
+    // =========================================================================
+    // 9. POST-PROCESSING: EffectComposer + UnrealBloomPass + Custom ACES Shader
+    // =========================================================================
+    const composer = new EffectComposer(renderer);
+    composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    // Capture main 3D scene draw calls & triangle count right after RenderPass (before full-screen post quads reset renderer.info)
+    let sceneDrawCalls = 0;
+    let sceneTriangles = 0;
+    scene.onAfterRender = () => {
+      sceneDrawCalls = renderer.info.render.calls;
+      sceneTriangles = renderer.info.render.triangles;
+    };
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.34, // Subtle controlled bloom strength
+      0.55, // Radius
+      0.86  // High threshold so only reticle, tracers, floodlights & red zone bloom
+    );
+    composer.addPass(bloomPass);
+
+    // Custom Color Grading Shader: ACES Filmic, Warm Amber Dusk Highlights, Cool Slate Shadows, Vignette & Grain
+    const TacticalColorGradeShader = {
+      uniforms: {
+        tDiffuse: { value: null },
+        uTime: { value: 0.0 },
+        uExposure: { value: 1.04 },
+      },
+      vertexShader: /* glsl */`
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform sampler2D tDiffuse;
+        uniform float uTime;
+        uniform float uExposure;
+        varying vec2 vUv;
+
+        // Krzysztof Narkowicz ACES Filmic Tone Mapping Curve
+        vec3 acesFilm(vec3 x) {
+          const float a = 2.51;
+          const float b = 0.03;
+          const float c = 2.43;
+          const float d = 0.59;
+          const float e = 0.14;
+          return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+        }
+
+        float hash12(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+
+        void main() {
+          vec4 texel = texture2D(tDiffuse, vUv);
+          vec3 col = texel.rgb * uExposure;
+
+          // ACES Filmic HDR -> LDR compression
+          col = acesFilm(col);
+
+          // Split-toning: cool slate-blue shadows, warm amber dusk highlights
+          float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          vec3 coolShadow = vec3(0.90, 0.96, 1.08);
+          vec3 warmHighlight = vec3(1.07, 0.99, 0.90);
+          vec3 graded = col * mix(coolShadow, warmHighlight, smoothstep(0.12, 0.82, luma));
+          col = mix(col, graded, 0.65);
+
+          // Subtle contrast S-curve
+          col = mix(col, smoothstep(0.0, 1.0, col), 0.12);
+
+          // Linear -> sRGB gamma encoding
+          col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
+
+          // Subtle optical vignette
+          vec2 centered = vUv - 0.5;
+          float vig = 1.0 - dot(centered, centered) * 0.48;
+          col *= clamp(vig, 0.0, 1.0);
+
+          // Subtle tactical film grain
+          float grain = (hash12(vUv * 1280.0 + fract(uTime) * 71.7) - 0.5) * 0.022;
+          col = clamp(col + grain, 0.0, 1.0);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    };
+
+    const colorGradePass = new ShaderPass(TacticalColorGradeShader);
+    composer.addPass(colorGradePass);
+
+    // =========================================================================
+    // 10. CAMERA PRESETS & OBSIDIAN HUD CONTROLS
+    // =========================================================================
+    const CAMERA_PRESETS = {
+      overview: {
+        pos: new THREE.Vector3(42, 22, 46),
+        target: new THREE.Vector3(0, 4.5, -2),
+        fov: 50,
+      },
+      warehouse: {
+        pos: new THREE.Vector3(-3.8, 6.4, 8.6),
+        target: new THREE.Vector3(-15.5, 4.2, -7.2),
+        fov: 54,
+      },
+      overpass: {
+        pos: new THREE.Vector3(5.5, 7.2, -3.2),
+        target: new THREE.Vector3(16.0, 8.4, -26.5),
+        fov: 52,
+      },
+      m4a1: {
+        pos: new THREE.Vector3(1.36, 1.62, 8.80),
+        target: new THREE.Vector3(0.75, 1.47, 8.10),
+        fov: 42,
+      },
+      aibot: {
+        pos: new THREE.Vector3(3.35, 1.18, 0.72),
+        target: new THREE.Vector3(2.15, 0.72, 2.38),
+        fov: 46,
+      },
+    };
+
+    let camTransition = null;
+
+    function activatePreset(name) {
+      const preset = CAMERA_PRESETS[name];
+      if (!preset) return;
+      camTransition = {
+        startPos: camera.position.clone(),
+        endPos: preset.pos.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: preset.target.clone(),
+        startFov: camera.fov,
+        endFov: preset.fov,
+        progress: 0,
+        duration: 1.05,
+      };
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.preset === name);
+      });
+    }
+
+    // Cancel automatic camera glide if user grabs OrbitControls manually
+    controls.addEventListener('start', () => {
+      camTransition = null;
+    });
+
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => activatePreset(btn.dataset.preset));
+    });
+
+    // Graphics Quality Toggle (LOW 512px vs HIGH 1024px)
+    let currentQuality = 'HIGH';
+    const btnLow = document.getElementById('btn-gfx-low');
+    const btnHigh = document.getElementById('btn-gfx-high');
+    const qualityBadge = document.getElementById('quality-badge');
+
+    function setGraphicsQuality(mode) {
+      if (mode === currentQuality) return;
+      currentQuality = mode;
+      const isHigh = mode === 'HIGH';
+
+      btnLow.classList.toggle('active', !isHigh);
+      btnHigh.classList.toggle('active', isHigh);
+      qualityBadge.textContent = isHigh ? 'HIGH 1024' : 'LOW 512';
+
+      // Regenerate procedural PBR CanvasTextures at 512px or 1024px
+      pbrLib.buildOrUpdate(isHigh ? 1024 : 512);
+
+      // Scale shadow resolution, pixel ratio cap & bloom
+      const pr = isHigh ? Math.min(window.devicePixelRatio, 2) : 1;
+      renderer.setPixelRatio(pr);
+      composer.setPixelRatio(pr);
+      sunLight.shadow.mapSize.set(isHigh ? 2048 : 1024, isHigh ? 2048 : 1024);
+      if (sunLight.shadow.map) {
+        sunLight.shadow.map.dispose();
+        sunLight.shadow.map = null;
+      }
+      bloomPass.enabled = isHigh;
+      dustPoints.visible = isHigh;
+    }
+
+    btnLow.addEventListener('click', () => setGraphicsQuality('LOW'));
+    btnHigh.addEventListener('click', () => setGraphicsQuality('HIGH'));
+
+    // Wireframe Toggle
+    let isWireframe = false;
+    const btnWire = document.getElementById('btn-wireframe');
+    btnWire.addEventListener('click', () => {
+      isWireframe = !isWireframe;
+      btnWire.classList.toggle('active', isWireframe);
+      scene.traverse((obj) => {
+        if ((obj.isMesh || obj.isInstancedMesh) && obj !== sky && obj !== redZoneMesh) {
+          const mList = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mList) {
+            if (m && 'wireframe' in m) m.wireframe = isWireframe;
+          }
+        }
+      });
+    });
+
+    // Slow Motion Toggle (freezes/slows tracers, dust, smoke, red zone & patrols cleanly)
+    let isSlowMo = false;
+    const btnSlowMo = document.getElementById('btn-slowmo');
+    btnSlowMo.addEventListener('click', () => {
+      isSlowMo = !isSlowMo;
+      btnSlowMo.classList.toggle('active', isSlowMo);
+    });
+
+    // Responsive Resize
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      const pr = currentQuality === 'HIGH' ? Math.min(window.devicePixelRatio, 2) : 1;
+      renderer.setPixelRatio(pr);
+      renderer.setSize(w, h);
+      composer.setPixelRatio(pr);
+      composer.setSize(w, h);
+      bloomPass.setSize(w, h);
+    });
+
+    // =========================================================================
+    // 11. REAL-TIME ANIMATION LOOP & TELEMETRY
+    // =========================================================================
+    const statFps = document.getElementById('stat-fps');
+    const statCalls = document.getElementById('stat-calls');
+    const statTris = document.getElementById('stat-tris');
+
+    let simTime = 0;
+    let realTime = 0;
+    let lastNow = performance.now();
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+
+    setBoot(100, 'Outpost Kestrel Ready.');
+    setTimeout(() => {
+      document.getElementById('boot-overlay').classList.add('hidden');
+    }, 220);
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const rawDt = Math.min(0.05, (now - lastNow) * 0.001);
+      lastNow = now;
+
+      const timeScale = isSlowMo ? 0.08 : 1.0;
+      const dt = rawDt * timeScale;
+      simTime += dt;
+      realTime += rawDt;
+
+      // Smooth Cubic Ease Camera Preset Glide (always runs at real-time UI responsiveness)
+      if (camTransition) {
+        camTransition.progress = Math.min(1, camTransition.progress + rawDt / camTransition.duration);
+        const t = camTransition.progress;
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+        camera.position.lerpVectors(camTransition.startPos, camTransition.endPos, ease);
+        controls.target.lerpVectors(camTransition.startTarget, camTransition.endTarget, ease);
+        camera.fov = THREE.MathUtils.lerp(camTransition.startFov, camTransition.endFov, ease);
+        camera.updateProjectionMatrix();
+
+        if (camTransition.progress >= 1) camTransition = null;
+      }
+      controls.update();
+
+      // 1. Collapsing Red Safe-Zone Ring Pulse & Slow Contraction
+      redZoneUniforms.uTime.value = simTime;
+      const zoneRadius = 67.0 - ((simTime * 0.45) % 13.0);
+      redZoneMesh.scale.set(zoneRadius, 1, zoneRadius);
+
+      // 2. Rotating Watchtower Searchlight & Volumetric Cone
+      const sweepAngle = Math.sin(simTime * 0.42) * 0.95;
+      const spotTargetX = 4.0 + Math.sin(sweepAngle) * 14.0;
+      const spotTargetZ = 3.0 + Math.cos(sweepAngle) * 11.0;
+      towerSpot.target.position.set(spotTargetX, 0, spotTargetZ);
+      searchlightPivot.lookAt(spotTargetX, 0, spotTargetZ);
+
+      const beamDir = new THREE.Vector3(spotTargetX, 0, spotTargetZ).sub(towerBeamOrigin);
+      const beamScaleY = beamDir.length() / towerVolBeam.len;
+      towerVolBeam.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), beamDir.normalize());
+      towerVolBeam.mesh.scale.set(1, beamScaleY, 1);
+
+      // 3. Hero M4A1 CQB Tactical Breathing Sway
+      heroWeaponPivot.position.y = Math.sin(simTime * 1.9) * 0.006;
+      heroWeaponPivot.rotation.z = Math.cos(simTime * 1.3) * 0.012;
+      heroWeaponPivot.rotation.x = Math.sin(simTime * 1.9) * 0.008;
+
+      // 4. Articulated AI Bots Tactical Scanning & Catwalk Patrol
+      for (const bot of animatedBots) {
+        if (bot.mode === 'scan') {
+          const headYaw = Math.sin(simTime * 0.9 + bot.phase) * 0.34;
+          bot.headGroup.rotation.y = headYaw;
+          bot.torsoPivot.rotation.y = headYaw * 0.42;
+          bot.weaponHolder.position.y = 0.34 + Math.sin(simTime * 2.2 + bot.phase) * 0.006;
+        } else if (bot.mode === 'patrol') {
+          const cycle = (Math.sin(simTime * 0.36 + bot.phase) + 1) * 0.5;
+          const dirSign = Math.cos(simTime * 0.36 + bot.phase) >= 0 ? 1 : -1;
+          bot.root.position.set(
+            bot.patrolX,
+            bot.patrolY + Math.abs(Math.sin(simTime * 4.2)) * 0.015,
+            THREE.MathUtils.lerp(bot.zMin, bot.zMax, cycle)
+          );
+          bot.root.rotation.y = dirSign > 0 ? Math.PI : 0;
+          bot.headGroup.rotation.y = Math.sin(simTime * 1.3) * 0.25;
+        }
+      }
+
+      // 5. Drifting Desert Dust Motes
+      if (dustPoints.visible) {
+        const posArr = dustGeo.attributes.position.array;
+        for (let i = 0; i < dustCount; i++) {
+          const ix = i * 3;
+          posArr[ix] += dt * 0.65;
+          posArr[ix + 1] += Math.sin(simTime * 1.2 + dustSeeds[i]) * dt * 0.14;
+          if (posArr[ix] > 40) posArr[ix] = -40;
+        }
+        dustGeo.attributes.position.needsUpdate = true;
+      }
+
+      // 6. Flickering Barrel Fire & Rising Black Smoke Plume
+      fireLight.intensity = 16 + Math.sin(simTime * 19.0) * 3.5 + Math.cos(simTime * 31.0) * 2.2;
+      for (let f = 0; f < flamePlanes.length; f++) {
+        const s = 0.9 + Math.sin(simTime * 16 + f * 2.1) * 0.14;
+        flamePlanes[f].scale.set(s, 0.88 + Math.cos(simTime * 22 + f) * 0.18, 1);
+      }
+
+      for (let i = 0; i < smokeCount; i++) {
+        const sp = smokeParticles[i];
+        sp.age = (sp.age + dt * sp.speed) % 1.0;
+        const t = sp.age;
+        const sx = fireOrigin.x + Math.pow(t, 1.3) * sp.driftX + Math.sin(t * 6.0 + sp.swirl) * 0.45 * t;
+        const sy = fireOrigin.y + 0.6 + t * 14.5;
+        const sz = fireOrigin.z + Math.pow(t, 1.3) * sp.driftZ + Math.cos(t * 5.0 + sp.swirl) * 0.45 * t;
+        const scale = 0.65 + t * 4.4;
+
+        dummy.position.set(sx, sy, sz);
+        dummy.quaternion.copy(camera.quaternion);
+        dummy.scale.set(scale, scale, 1);
+        dummy.updateMatrix();
+        smokeInst.setMatrixAt(i, dummy.matrix);
+      }
+      smokeInst.instanceMatrix.needsUpdate = true;
+
+      // 7. Muzzle Flashes & High-Velocity Tracer Light Streaks (Crisp Freeze in Slow-Mo)
+      for (const tr of tracerObjects) {
+        const localT = ((simTime + tr.offset) % tr.period) / tr.period;
+        // Active bullet flight occupies first 28% of period so streaks are crisp and readable
+        if (localT < 0.28) {
+          const flight = localT / 0.28;
+          tr.streak.visible = true;
+          tr.streak.position.lerpVectors(tr.start, tr.end, flight);
+          tr.streak.lookAt(tr.end);
+        } else {
+          tr.streak.visible = false;
+        }
+
+        if (tr.flash) {
+          const flashOn = localT < 0.055;
+          tr.flash.visible = flashOn;
+          if (flashOn) {
+            tr.flash.quaternion.copy(camera.quaternion);
+            const fs = 0.8 + (1.0 - localT / 0.055) * 0.65;
+            tr.flash.scale.set(fs, fs, 1);
+          }
+        }
+      }
+
+      // 8. Post-Processing Render & Telemetry Readout
+      colorGradePass.uniforms.uTime.value = realTime;
+      composer.render();
+
+      fpsAccum += rawDt;
+      fpsFrames++;
+      if (fpsAccum >= 0.4) {
+        statFps.textContent = Math.round(fpsFrames / fpsAccum);
+        statCalls.textContent = sceneDrawCalls;
+        statTris.textContent = `${(sceneTriangles / 1000).toFixed(1)}k`;
+        fpsAccum = 0;
+        fpsFrames = 0;
+      }
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
